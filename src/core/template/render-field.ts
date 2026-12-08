@@ -1,0 +1,200 @@
+/**
+ * Rendering a form field's markup.
+ *
+ * This is where a template's `[% field 'key' %]` directive lands. The
+ * markup is produced HERE, not by the template, so a template author
+ * cannot emit an input without an id, without a label binding, or
+ * without the error wiring.
+ *
+ * The accessibility primitives come from the IR (see
+ * `src/core/a11y/field-a11y.ts`), so the markup this produces is the
+ * same contract the React renderer honours. That is the point: a
+ * template chooses the LAYOUT, and the layout cannot break
+ * accessibility.
+ */
+
+import { fieldA11y } from '../a11y/field-a11y.js';
+import type { FormNode, FormIR } from '../schema/ir.js';
+import { evaluateVisibility } from '../conditional/evaluate.js';
+import type { ValidationIssue } from '../validation/validate.js';
+
+/** Renders a field's markup for a template. */
+export type FieldRenderer = (key: string, options: { idPrefix?: string | undefined }) => string;
+
+/** Options for building a field renderer. */
+export interface FieldRendererOptions {
+  /** The parsed form. */
+  ir: FormIR;
+  /** The current submission data, for visibility checks. */
+  data?: Readonly<Record<string, unknown>> | undefined;
+  /** The validation issues, keyed by field key. */
+  errors?: Readonly<Record<string, readonly ValidationIssue[]>> | undefined;
+  /** The id prefix. Must be unique per form on a page. */
+  idPrefix?: string | undefined;
+}
+
+/** Escapes a value for use in an HTML attribute or text node. */
+function escape(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** The HTML input type for a node, if it maps to one. */
+function htmlInputType(node: FormNode): string {
+  switch (node.type) {
+    case 'email':
+      return 'email';
+    case 'number':
+    case 'currency':
+      return 'number';
+    case 'password':
+      return 'password';
+    case 'url':
+      return 'url';
+    case 'datetime':
+      return 'datetime-local';
+    case 'day':
+      return 'date';
+    case 'time':
+      return 'time';
+    default:
+      return 'text';
+  }
+}
+
+/**
+ * Builds a field renderer bound to a form.
+ *
+ * The returned function renders one field's complete markup - label,
+ * help text, control, and error region - so a template only has to
+ * decide WHERE the field goes, not how it is marked up.
+ */
+export function createFieldRenderer(options: FieldRendererOptions): FieldRenderer {
+  const { ir, data = {}, errors = {}, idPrefix = 'fx' } = options;
+  const byKey = new Map<string, FormNode>();
+  for (const node of ir.inputs) {
+    if (node.key) byKey.set(node.key, node);
+  }
+
+  return (key: string): string => {
+    const node = byKey.get(key);
+    if (!node) {
+      // An unknown key renders as an explicit note rather than
+      // silently, so a template typo is visible in the output.
+      return `<p class="fx-unsupported" role="note">No field with key <code>${escape(key)}</code>.</p>`;
+    }
+
+    if (!evaluateVisibility(node, data).visible) return '';
+
+    const fieldErrors = errors[key] ?? [];
+    const a11y = fieldA11y(node, { idPrefix, errors: fieldErrors });
+    const required = a11y.required;
+    const describedBy = a11y.describedBy;
+
+    const parts: string[] = [];
+    parts.push(`<div class="fx-field${a11y.invalid ? ' fx-field--invalid' : ''}" data-fx-type="${escape(node.type)}" data-fx-key="${escape(key)}">`);
+
+    parts.push(
+      `<label class="fx-label" for="${escape(a11y.inputId)}">${escape(a11y.label)}${
+        required ? '<span class="fx-required" aria-hidden="true"> *</span>' : ''
+      }</label>`,
+    );
+
+    if (a11y.help) {
+      parts.push(`<p class="fx-help" id="${escape(a11y.helpId!)}">${escape(a11y.help)}</p>`);
+    }
+
+    const common = [
+      `id="${escape(a11y.inputId)}"`,
+      `name="${escape(key)}"`,
+      `aria-required="${required ? 'true' : 'false'}"`,
+      `aria-invalid="${a11y.invalid ? 'true' : 'false'}"`,
+    ];
+    if (describedBy) common.push(`aria-describedby="${escape(describedBy)}"`);
+
+    switch (node.type) {
+      case 'textarea': {
+        parts.push(`<textarea class="fx-input fx-textarea" ${common.join(' ')}></textarea>`);
+        break;
+      }
+      case 'checkbox': {
+        // A single checkbox: the label is the control's own label, so
+        // the id goes on the input and the wrapping label binds to it.
+        parts.push(
+          `<input class="fx-checkbox" type="checkbox" ${common.join(' ')}>`,
+        );
+        break;
+      }
+      case 'select': {
+        const options = node.options
+          .map(
+            (option) =>
+              `<option value="${escape(String(option.value))}">${escape(String(option.label))}</option>`,
+          )
+          .join('');
+        parts.push(`<select class="fx-input fx-select" ${common.join(' ')}>${options}</select>`);
+        break;
+      }
+      case 'radio':
+      case 'selectboxes': {
+        // A group of choices: a fieldset with a legend, and each option
+        // is its own input. The group's id is what the control is
+        // described by.
+        const groupId = `${a11y.inputId}-group`;
+        const legend = `<legend class="fx-label">${escape(a11y.label)}</legend>`;
+        const choices = node.options
+          .map((option, index) => {
+            const optionId = `${a11y.inputId}-${index}`;
+            return (
+              `<div class="fx-choice">` +
+              `<input type="${node.type === 'radio' ? 'radio' : 'checkbox'}" id="${escape(optionId)}" name="${escape(key)}" value="${escape(String(option.value))}"` +
+              `${required ? ' required' : ''}` +
+              `${a11y.invalid ? ' aria-invalid="true"' : ''}` +
+              `>` +
+              `<label class="fx-choice-label" for="${escape(optionId)}">${escape(String(option.label))}</label>` +
+              `</div>`
+            );
+          })
+          .join('');
+        const groupAttrs = [
+          `id="${escape(groupId)}"`,
+          `class="fx-fieldset"`,
+          `aria-required="${required ? 'true' : 'false'}"`,
+          `aria-invalid="${a11y.invalid ? 'true' : 'false'}"`,
+        ];
+        if (describedBy) groupAttrs.push(`aria-describedby="${escape(describedBy)}"`);
+        parts.push(`<fieldset ${groupAttrs.join(' ')}>${legend}${choices}</fieldset>`);
+        break;
+      }
+      case 'hidden': {
+        // A hidden field carries a value but shows nothing.
+        break;
+      }
+      default: {
+        const inputType = htmlInputType(node);
+        const placeholder = node.placeholder
+          ? ` placeholder="${escape(node.placeholder)}"`
+          : '';
+        const requiredAttr = required ? ' required' : '';
+        parts.push(
+          `<input class="fx-input" type="${inputType}" ${common.join(' ')}${placeholder}${requiredAttr}>`,
+        );
+        break;
+      }
+    }
+
+    if (fieldErrors.length > 0) {
+      const items = fieldErrors
+        .map((issue) => `<li class="fx-error">${escape(issue.message)}</li>`)
+        .join('');
+      parts.push(`<ul class="fx-errors" id="${escape(a11y.errorId)}" role="alert">${items}</ul>`);
+    }
+
+    parts.push('</div>');
+    return parts.join('');
+  };
+}
