@@ -317,3 +317,79 @@ shipped.
 
 Concretely: a `shapeSubmission(ir, data)` function in `core/schema`, plus
 tests for dotted keys, `data` components, and round-trip identity.
+
+---
+
+## 9. Phase log (rolling)
+
+### Phase 2 — studio ✅ 2026-12-08
+Theme tokens, the multi-form registry, and the three authoring paths (paste /
+freeform / LLM). Commit `8d79020`. 124 tests.
+
+### Phase 3 — the accessibility contract moves into the IR ✅ 2026-12-08
+`src/core/a11y/field-a11y.ts` owns the ids, the aria wiring and the error
+slots. The React renderer now CONSUMES those primitives rather than deriving
+its own, so the two cannot drift. Commit `4c6f3ab`. 140 tests.
+
+### Phase 4 — the template engine ✅ 2026-12-08
+A small, browser-safe template language with escaping by default and no
+`CALL`, no `JAVASCRIPT` and no filesystem access. `[% field 'key' %]` renders a
+field's complete markup FROM the IR, so a template author gets layout freedom
+and cannot break conformance. Commit `e73d99e`. 172 tests.
+
+### Phase 5 — the page template editor ✅ 2026-12-08
+The studio gains a page-template editor with a SANDBOXED live preview — the
+preview renders in a sandboxed iframe, never inline. Commit `49438f0`.
+
+### Phase 6 — the submission contract ✅ 2026-12-08
+Where the data goes is part of the form's definition: `none`, `file` or
+`url`. Commit `f759397`. 205 tests.
+
+### Phase 7 — the standalone export (Shape 3) ✅ 2026-12-08
+One self-contained HTML file that runs with no web server. It bundles the
+core's runtime, so the exported form IS the form. Commit `b49c085`.
+
+Three defects were found by running the export in a real browser, not by
+reading the code:
+
+- the template was emitted BARE into the JSON payload, so the payload was
+  not valid JSON and the form never mounted;
+- the runtime re-rendered the whole form on every keystroke, which replaced
+  the `<form>` element — a detached form cannot be submitted;
+- the status message was set BEFORE the re-render, so it was wiped before the
+  user could read it.
+
+The re-render also destroyed the user's typing and the caret; the values are
+now written back into the fresh controls and the focus is restored.
+
+### Phase 8 — the published document (Shape 1) ✅ 2026-12-08
+The server renders the template and the fields into a complete STATIC
+document — no runtime, nothing fetched, immutable once written. Commit
+`4270390`. 224 tests.
+
+Both outputs are the same form: one core, three outputs (React, published,
+standalone).
+
+### Accessibility — one defect, two renderers ✅ 2026-12-08
+The axe-core gate caught a `<ul role="alert">` in the error region. A `role`
+attribute OVERRIDES an element's implicit role, so that stripped the list's
+`list` role and orphaned every `<li>`. Moving the role to the items makes
+`role="list"` mandatory on the parent, which then demands `listitem` children
+that are not there — the three rules form a cycle. The messages are a set of
+paragraphs, not an ordered list, so the region is now a plain container with
+`role="alert"`. Fixed in BOTH the template renderer and the React renderer.
+
+---
+
+## 10. What changed the plan
+
+The plan's Phase 1 (submission shaping) has NOT been done, and it remains the
+only phase where the renderer produces *wrong output* rather than
+*incomplete output*. Everything above it landed on top of an incomplete
+submission shape.
+
+The template-driven architecture was not in the original plan. It came out of
+the user's direction that the form's fields should be rendered through the
+template mechanism, with the Form.io JSON passed in as data. The plan's
+"own renderer" approach is unchanged — the templates drive the PRESENTATION,
+and the IR keeps ownership of validation and the accessibility contract.

@@ -14,8 +14,8 @@ small enough to be trustworthy.
 
 ## Status
 
-**Phase 0 complete.** The core engine and the React renderer work; the plan
-for what comes next is in [`.hermes/plans/PLAN.md`](.hermes/plans/PLAN.md).
+The renderer, the studio and the three output paths are working. The plan is in
+[`.hermes/plans/PLAN.md`](.hermes/plans/PLAN.md).
 
 | Capability | State |
 |---|---|
@@ -24,11 +24,19 @@ for what comes next is in [`.hermes/plans/PLAN.md`](.hermes/plans/PLAN.md).
 | Conditional visibility (simple + JSON Logic) | ✅ |
 | Wizard mode (pages, conditional pages, page-scoped validation) | ✅ |
 | React renderer with an accessibility contract | ✅ |
-| Nested / dotted-key submission shaping | ⬜ Phase 1 |
-| `file`, `signature`, `survey` inputs | ⬜ Phase 2 |
-| Server-side submission contract | ⬜ Phase 3 |
-| Design-system theming | ⬜ Phase 5 |
-| formiojs conformance verification | ⬜ Phase 8 |
+| Accessibility primitives owned by the IR (shared by every renderer) | ✅ |
+| Template engine — a small, browser-safe, escaping-by-default language | ✅ |
+| Template-driven rendering (`[% field 'key' %]` renders the field's markup) | ✅ |
+| Page templates (chrome, navigation, layout around the form) | ✅ |
+| Design interface: upload / freeform / LLM-authored schemas | ✅ |
+| Multi-form registry with persistence | ✅ |
+| Theming (resolved tokens → CSS custom properties) | ✅ |
+| Submission contract (to a file, to a URL, or nowhere) | ✅ |
+| **Published document** — server-rendered, static, immutable | ✅ |
+| **Standalone export** — one HTML file, runs with no web server | ✅ |
+| Nested / dotted-key submission shaping | ⬜ |
+| `file`, `signature`, `survey` inputs | ⬜ |
+| formiojs conformance verification | ⬜ |
 
 ---
 
@@ -88,6 +96,70 @@ if (!result.valid) {
 The client and the server enforce the **same rules**, because both execute the
 same schema.
 
+### Render through a template
+
+A page template lays out the page *around* the form. The template decides the
+presentation; the IR decides the field's markup — so a template cannot break
+the accessibility contract.
+
+```ts
+import { renderForm } from 'formio-renderer/core';
+
+const { html } = renderForm({
+  schema,
+  template: `
+    <article class="fx-page">
+      <h1>[% title %]</h1>
+      [% FOREACH field IN form.inputs %]
+        <div class="fx-page__slot">[% field field.key %]</div>
+      [% END %]
+    </article>
+  `,
+});
+```
+
+The template language is small and browser-safe: `[% var.path %]`,
+`[% IF %]`, `[% FOREACH %]`, `[% SET %]`, `[% RAW %]` and `[% field %]`.
+Everything interpolated is **HTML-escaped** unless the template opts out with
+`[% RAW %]`.
+
+### Publish a static document
+
+```bash
+npm run build
+node scripts/publish-form.mjs form.json out.html --theme noetroniq-light
+```
+
+The output is a complete, static HTML document — no runtime, nothing fetched.
+It can be written to disk and served by anything, and it is immutable once
+published.
+
+### Export a standalone form
+
+```bash
+npm run build
+node scripts/export-standalone.mjs form.json out.html
+```
+
+The output is **one self-contained HTML file** that a user can open, email, or
+drop on a file share. It carries the core's runtime, so the form validates
+live in the browser and submits itself — no web server involved.
+
+### Choose where the data goes
+
+```ts
+import { collectSubmission, serialiseSubmission } from 'formio-renderer/core';
+
+const data = collectSubmission(fieldKeys, values);
+const json = serialiseSubmission(data, 'json');
+const csv = serialiseSubmission(data, 'csv');
+```
+
+A form's **submission target** is part of its definition: `none` (the data goes
+nowhere), `file` (the browser offers a download), or `url` (a POST to an
+endpoint). That choice is what makes the standalone export work without a
+server.
+
 ### Conditional logic
 
 Both Form.io dialects work.
@@ -128,18 +200,43 @@ src/core/          no React, no DOM — runs in Node, a browser, or a worker
                    component-types.ts the component vocabulary
                    ir.ts            the normalised tree
                    parse.ts         raw JSON -> IR (never throws)
+  a11y/            field-a11y.ts    ids, aria wiring, error slots
   conditional/     evaluate.ts      simple + JSON Logic conditionals
   validation/      validate.ts      schema-driven validation
   layout/          wizard.ts        pages, navigation, page validation
+  template/        engine.ts        the template language
+                   render-field.ts  a field's complete, accessible markup
+                   render-form.ts   schema + template -> HTML
+                   page-templates.ts the built-in page layouts
+  submission/      submission.ts    the contract: file / url / none
+                   submit.ts        the browser-side execution
+  publish/         publish.ts       the static published document
+  export/          standalone.ts    the self-contained export
+                   runtime.ts       the standalone runtime
+  theme/           theme.ts         tokens -> CSS custom properties
+  registry/        registry.ts      multi-form management
+  authoring/       authoring.ts     paste / freeform / LLM -> valid schema
 src/react/         the rendering layer
   FormRenderer.tsx the surface
   Layout.tsx       panels / columns / tabs / tables
   Field.tsx        one component per input type
   useFormState.ts  the state hook
+src/studio/        the design interface — a separate barrel
 ```
 
-The split is load-bearing: the core owns the RULES, the React layer owns the
-STATE. A server can re-run the client's validation without rendering anything.
+**The IR is the single source of truth.** The parser produces it once;
+validation, conditionals, layout, the template renderer, the React renderer
+and the standalone runtime all read it. The accessibility primitives live in
+`a11y/field-a11y.ts` and are consumed by *every* renderer — so the React
+renderer and a template renderer cannot drift apart.
+
+**One core, three outputs.** The same form renders as:
+
+| Output | Runtime | Submitted by | Use |
+|---|---|---|---|
+| React | in the browser | the app | interactive, live validation |
+| Published document | none | the server | static, immutable, W3C-style |
+| Standalone export | inlined | the form itself | no web server at all |
 
 ---
 
@@ -161,6 +258,29 @@ so requiring it would make the form impossible to complete.
 conditional rules scope against, and what the DOM ids are derived from — so a
 field's error can be focused by id.
 
+**Templates render the page; the IR renders the fields.** A template says
+`[% field 'firstName' %]` and the *renderer* produces that field's markup,
+including its label, its help text, its error region and its aria wiring. A
+template author gets layout freedom and cannot accidentally break conformance.
+The alternative — letting a template emit `<input>` by hand — makes every
+template only as accessible as its author, which is a coin flip when an LLM
+writes it.
+
+**The template engine escapes by default.** `[% x %]` HTML-escapes;
+`[% x | raw %]` and `[% RAW %]…[% END %]` are explicit opt-outs. The engine has
+no `CALL`, no `JAVASCRIPT` and no filesystem access — it is a template
+language, not a scripting host.
+
+**The runtime owns the submit affordance.** A template author who forgets a
+submit button would otherwise produce a form that silently cannot be
+submitted. The template decides the page; the runtime decides how the form is
+completed.
+
+**The standalone export runs the same core.** It is not a re-implementation of
+the form — it bundles the parser, the validation, the field renderer and the
+submission contract into the document. The exported form *is* the form, without
+a server.
+
 ---
 
 ## Accessibility
@@ -176,8 +296,25 @@ The renderer implements a single accessibility contract across every input type:
   page changes with an `aria-live` region.
 - On a failed submit, focus moves to the first invalid field.
 
+The contract lives in the IR (`src/core/a11y/field-a11y.ts`), so **every**
+renderer inherits it — the React renderer, the template renderer, the
+published document and the standalone export.
+
 Class names are a **public API** — a consumer themes the renderer by
 overriding the `--fx-*` custom properties, not by reaching into the internals.
+The published document uses the same variable names, so one theme styles both.
+
+### The accessibility gate
+
+```bash
+python scripts/a11y-standalone-scan.py out.html
+```
+
+Runs axe-core over the rendered output in two modes — broad (every serious or
+critical violation) and contrast (every colour-contrast issue, at any impact).
+Both modes exit non-zero on any violation. The gate has already caught two
+real defects: a `<ul role="alert">` that orphaned every `<li>`, and a template
+emitted bare into a JSON payload so the form never mounted.
 
 ---
 
@@ -186,7 +323,7 @@ overriding the `--fx-*` custom properties, not by reaching into the internals.
 ```bash
 npm install
 npm run dev        # demo playground on http://127.0.0.1:5196/
-npm test           # 67 tests
+npm test           # 224 tests
 npm run typecheck
 npm run build      # type declarations + library build
 ```
@@ -194,14 +331,30 @@ npm run build      # type declarations + library build
 The demo playground has three samples: a single-page form, a wizard, and a
 conditional form.
 
+### Verification scripts
+
+| Script | What it proves |
+|---|---|
+| `scripts/export-standalone.mjs` | produces the self-contained export |
+| `scripts/standalone-check.py` | the export works in a real browser (12 checks) |
+| `scripts/publish-form.mjs` | produces the static published document |
+| `scripts/publish-check.py` | the published document renders correctly (9 checks) |
+| `scripts/a11y-standalone-scan.py` | axe-core finds nothing (2 modes) |
+
+The browser-based scripts need `playwright` and `axe-core-python`:
+
+```bash
+pip install playwright axe-core-python
+```
+
 ---
 
 ## Compatibility
 
 This renderer implements the **documented** Form.io JSON schema. A formal
-conformance comparison against `formiojs` is Phase 8 of the plan and has not
-been run yet — until it has, the honest claim is "implements the documented
-schema", not "is compatible with formiojs".
+conformance comparison against `formiojs` has not been run yet — until it has,
+the honest claim is "implements the documented schema", not "is compatible with
+formiojs".
 
 ---
 
