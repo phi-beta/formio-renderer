@@ -1,0 +1,225 @@
+/**
+ * The published document.
+ *
+ * Shape 1's server-rendered output: the server renders the template
+ * and the form's fields into a complete HTML document, which is then
+ * served as a static file.
+ *
+ * The difference from the standalone export is deliberate:
+ *
+ *   - the STANDALONE export carries the runtime, so the form
+ *     validates live in the browser and submits itself. It is one
+ *     file, and it needs no server.
+ *   - the PUBLISHED document is static. The form's fields are
+ *     rendered on the server, with the template's markup, and the
+ *     result is written to disk. It is immutable once published -
+ *     the W3C pattern, and the same one StandardsManager uses for
+ *     its published standards.
+ *
+ * A published document has no runtime, so it cannot validate live.
+ * It CAN still show the errors from a server-side round trip: post
+ * the data to the endpoint that rendered it, and re-render with the
+ * errors. The server's rendering is the same one the standalone
+ * runtime uses, so the two never disagree.
+ */
+
+import { renderForm, renderFormWithValidation } from '../template/render-form.js';
+import { resolvePageTemplate } from '../template/page-templates.js';
+import { escapeForHtml } from '../template/engine.js';
+import { THEME_VARIABLES } from '../theme/theme.js';
+import type { ValidationIssue } from '../validation/validate.js';
+import type { ThemeTokens } from '../theme/theme.js';
+
+/** The options for rendering a published document. */
+export interface PublishOptions {
+  /** The Form.io JSON schema. */
+  schema: unknown;
+  /** The page template source. Falls back to the default template. */
+  template?: string | undefined;
+  /** The form's title. Falls back to the schema's title. */
+  title?: string | undefined;
+  /** The current submission data, for a server-side round trip. */
+  data?: Readonly<Record<string, unknown>> | undefined;
+  /** The validation issues, for a server-side round trip. */
+  errors?: Readonly<Record<string, readonly ValidationIssue[]>> | undefined;
+  /** The resolved theme tokens, for the document's CSS variables. */
+  theme?: ThemeTokens | undefined;
+  /** The document language. */
+  lang?: string | undefined;
+  /** The id prefix for the form's element ids. */
+  idPrefix?: string | undefined;
+  /** Extra values the template can read. */
+  globals?: Readonly<Record<string, unknown>> | undefined;
+}
+
+/** The result of rendering a published document. */
+export interface PublishResult {
+  /** The complete HTML document. */
+  html: string;
+  /** Whether the submitted data passed validation. */
+  valid: boolean;
+}
+
+/**
+ * Renders a published document.
+ *
+ * The document is static: no runtime, no bundle, nothing fetched. It
+ * is the shape a W3C-style published standard has, and it can be
+ * written to disk and served by anything.
+ *
+ * @param options - The publish options.
+ */
+export function publishDocument(options: PublishOptions): PublishResult {
+  const schema = options.schema;
+  const title = options.title ?? readTitle(schema);
+  const template = resolvePageTemplate(options.template);
+  const lang = options.lang ?? 'en';
+
+  const rendered = renderFormWithValidation({
+    schema,
+    template,
+    data: options.data ?? {},
+    errors: options.errors ?? {},
+    idPrefix: options.idPrefix ?? 'fx',
+    globals: options.globals ?? {},
+  });
+
+  const html = `<!doctype html>
+<html lang="${escapeForHtml(lang)}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${escapeForHtml(title)}</title>
+    <link rel="icon" href="data:," />
+    <style>
+${themeCss(options.theme)}
+${DOCUMENT_CSS}
+    </style>
+  </head>
+  <body>
+    <main class="fx-standalone">
+${rendered.html}
+    </main>
+  </body>
+</html>
+`;
+
+  return { html, valid: rendered.valid };
+}
+
+/**
+ * The document's CSS.
+ *
+ * A published document carries its own styles so it renders the same
+ * wherever it is served from. The class names are the library's
+ * public theming API, so a consumer can restyle them.
+ */
+const DOCUMENT_CSS = `
+body {
+  margin: 0;
+  padding: 2rem 1rem;
+  background: var(--fx-background);
+  color: var(--fx-text);
+  font: var(--fx-font-size, 16px)/var(--fx-line-height, 1.55) var(--fx-font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+}
+.fx-standalone { max-width: 44rem; margin: 0 auto; }
+.fx-page__title { font-size: 1.5rem; margin: 0 0 1.25rem; }
+.fx-page__slot, .fx-field { margin-bottom: 1.1rem; }
+.fx-label { display: block; font-weight: 600; margin-bottom: 0.3rem; }
+.fx-required { color: var(--fx-danger); margin-left: 0.15rem; }
+.fx-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.65rem;
+  font: inherit;
+  color: inherit;
+  background: var(--fx-surface);
+  border: 1px solid var(--fx-border);
+  border-radius: 6px;
+}
+.fx-input:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 1px; }
+.fx-help { color: var(--fx-text-muted); font-size: 0.9rem; margin: 0.25rem 0 0; }
+.fx-errors { color: var(--fx-danger); font-size: 0.9rem; margin: 0.3rem 0 0; }
+.fx-error { margin: 0.15rem 0; }
+.fx-choice { display: flex; gap: 0.4rem; align-items: baseline; }
+.fx-fieldset { border: 1px solid var(--fx-border); border-radius: 6px; padding: 0.9rem 1rem; }
+.fx-button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.6rem 1.1rem;
+  color: var(--fx-accent-contrast);
+  background: var(--fx-accent);
+  border: 1px solid var(--fx-accent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.fx-button:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 2px; }
+`;
+
+/**
+ * The theme's CSS variables.
+ *
+ * @param theme - The resolved theme tokens. Defaults are used when
+ *   no theme is supplied.
+ */
+function themeCss(theme: ThemeTokens | undefined): string {
+  if (!theme) return ':root {\n}';
+  const lines: string[] = [];
+  // The CSS variable names come from the theme module's own map, so a
+  // document's variables are the SAME names the React renderer
+  // writes. A consumer that styles one styles the other.
+  for (const [token, variable] of Object.entries(THEME_VARIABLES)) {
+    const value = (theme as unknown as Record<string, unknown>)[token];
+    if (typeof value === 'string') lines.push(`  ${variable}: ${value};`);
+  }
+  return `:root {\n${lines.join('\n')}\n}`;
+}
+
+/**
+ * Reads the form's title from its schema.
+ *
+ * @param schema - The Form.io JSON schema.
+ */
+function readTitle(schema: unknown): string {
+  if (typeof schema === 'object' && schema !== null) {
+    const title = (schema as { title?: unknown }).title;
+    if (typeof title === 'string' && title !== '') return title;
+  }
+  return 'Form';
+}
+
+/**
+ * Renders a form's fields without the document wrapper.
+ *
+ * This is the server-side counterpart to the standalone runtime's
+ * render: it produces the same markup from the same core, so a
+ * server-rendered form and a standalone form are the same form.
+ *
+ * @param options - The render options.
+ */
+export function renderPublishedForm(options: PublishOptions): {
+  html: string;
+  valid: boolean;
+} {
+  const rendered = options.errors
+    ? renderFormWithValidation({
+        schema: options.schema,
+        template: resolvePageTemplate(options.template),
+        data: options.data ?? {},
+        errors: options.errors,
+        idPrefix: options.idPrefix ?? 'fx',
+        globals: options.globals ?? {},
+      })
+    : renderForm({
+        schema: options.schema,
+        template: resolvePageTemplate(options.template),
+        data: options.data ?? {},
+        idPrefix: options.idPrefix ?? 'fx',
+        globals: options.globals ?? {},
+      });
+
+  return {
+    html: rendered.html,
+    valid: 'valid' in rendered ? Boolean(rendered.valid) : true,
+  };
+}

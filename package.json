@@ -38,6 +38,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "export:standalone": "npm run build && node scripts/export-standalone.mjs",
+    "check:standalone": "python scripts/standalone-check.py",
+    "check:publish": "python scripts/publish-check.py",
+    "a11y:scan": "python scripts/a11y-standalone-scan.py",
     "lint": "tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {
