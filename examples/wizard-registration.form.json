@@ -1,0 +1,128 @@
+{
+  "title": "Course Enrolment",
+  "name": "courseEnrolment",
+  "path": "courseenrolment",
+  "type": "form",
+  "display": "wizard",
+  "components": [
+    {
+      "title": "About you",
+      "key": "aboutYou",
+      "type": "panel",
+      "label": "About you",
+      "input": false,
+      "components": [
+        {
+          "label": "Columns",
+          "columns": [
+            {
+              "components": [
+                {
+                  "label": "First Name",
+                  "key": "firstName",
+                  "type": "textfield",
+                  "input": true,
+                  "validate": { "required": true }
+                }
+              ],
+              "width": 6,
+              "size": "md"
+            },
+            {
+              "components": [
+                {
+                  "label": "Last Name",
+                  "key": "lastName",
+                  "type": "textfield",
+                  "input": true,
+                  "validate": { "required": true }
+                }
+              ],
+              "width": 6,
+              "offset": 0,
+              "size": "md"
+            }
+          ],
+          "key": "nameColumns",
+          "type": "columns",
+          "input": false
+        },
+        {
+          "label": "Email Address",
+          "key": "email",
+          "type": "email",
+          "input": true,
+          "validate": { "required": true }
+        }
+      ]
+    },
+    {
+      "title": "Your course",
+      "key": "yourCourse",
+      "type": "panel",
+      "label": "Your course",
+      "input": false,
+      "components": [
+        {
+          "label": "Course",
+          "key": "course",
+          "type": "radio",
+          "input": true,
+          "validate": { "required": true },
+          "values": [
+            { "label": "Introduction to accessibility", "value": "a11y" },
+            { "label": "Advanced accessibility", "value": "a11y-adv" },
+            { "label": "WCAG auditing", "value": "audit" }
+          ]
+        },
+        {
+          "label": "Language",
+          "key": "language",
+          "type": "select",
+          "input": true,
+          "values": [
+            { "label": "English", "value": "en" },
+            { "label": "Français", "value": "fr" }
+          ]
+        },
+        {
+          "label": "Reason for the advanced course",
+          "key": "advancedReason",
+          "type": "textarea",
+          "input": true,
+          "description": "Please tell us what experience you have with accessibility.",
+          "conditional": { "show": true, "when": "course", "eq": "a11y-adv" }
+        }
+      ]
+    },
+    {
+      "title": "Confirmation",
+      "key": "confirmation",
+      "type": "panel",
+      "label": "Confirmation",
+      "input": false,
+      "components": [
+        {
+          "label": "Terms and conditions",
+          "key": "acceptTerms",
+          "type": "checkbox",
+          "input": true,
+          "validate": { "required": true }
+        },
+        {
+          "label": "Notes",
+          "key": "notes",
+          "type": "textarea",
+          "input": true
+        }
+      ]
+    },
+    {
+      "type": "button",
+      "label": "Submit",
+      "key": "submit",
+      "input": true,
+      "disableOnInvalid": true
+    }
+  ]
+}

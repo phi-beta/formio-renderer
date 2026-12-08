@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+.vite/
+.vitest/
+*.local
+.env
+.env.*
+!.env.example

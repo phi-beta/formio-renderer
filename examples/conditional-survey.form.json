@@ -1,0 +1,70 @@
+{
+  "title": "Equipment Survey",
+  "name": "equipmentSurvey",
+  "path": "equipmentsurvey",
+  "type": "form",
+  "display": "form",
+  "components": [
+    {
+      "title": "Your setup",
+      "key": "setup",
+      "type": "panel",
+      "label": "Your setup",
+      "input": false,
+      "components": [
+        {
+          "label": "Do you use a screen reader?",
+          "key": "usesScreenReader",
+          "type": "radio",
+          "input": true,
+          "validate": { "required": true },
+          "values": [
+            { "label": "Yes", "value": "yes" },
+            { "label": "No", "value": "no" }
+          ]
+        },
+        {
+          "label": "Which screen reader?",
+          "key": "screenReader",
+          "type": "select",
+          "input": true,
+          "values": [
+            { "label": "NVDA", "value": "nvda" },
+            { "label": "JAWS", "value": "jaws" },
+            { "label": "VoiceOver", "value": "vo" },
+            { "label": "TalkBack", "value": "talkback" }
+          ],
+          "conditional": { "show": true, "when": "usesScreenReader", "eq": "yes" }
+        },
+        {
+          "label": "Do you use a screen magnifier?",
+          "key": "usesMagnifier",
+          "type": "checkbox",
+          "input": true
+        },
+        {
+          "label": "Magnification factor",
+          "key": "magnification",
+          "type": "number",
+          "input": true,
+          "description": "Enter the factor as a percentage, e.g. 200 for 200%.",
+          "validate": { "min": 100, "max": 1000 },
+          "conditional": { "show": true, "when": "usesMagnifier", "eq": true }
+        },
+        {
+          "label": "Anything else we should know?",
+          "key": "comments",
+          "type": "textarea",
+          "input": true
+        }
+      ]
+    },
+    {
+      "type": "button",
+      "label": "Submit",
+      "key": "submit",
+      "input": true,
+      "disableOnInvalid": true
+    }
+  ]
+}

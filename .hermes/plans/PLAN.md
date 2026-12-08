@@ -1,0 +1,319 @@
+# formio-renderer — Implementation Plan
+
+**Status:** Phase 0 complete (scaffold + working core + working renderer).
+**Date:** 2026-12-08
+**Scope:** Render Form.io JSON schemas as professional forms. No WYSIWYG builder.
+
+---
+
+## 1. What was decided, and why
+
+The brief was: *"form generation based on form.io … no wysiwyg interface to start …
+build from samples on their json schema to stay compatible … render professional forms,
+that may include wizard-style multi-step intelligence."*
+
+Three decisions follow directly from that brief:
+
+| Decision | Rationale |
+|---|---|
+| **Schema-first, not builder-first** | The compatibility requirement is only achievable if the Form.io JSON Schema is the contract. A builder we wrote would produce *our* schema, not theirs. |
+| **Render the Form.io schema, don't adopt `formiojs`** | `formiojs` bundles a full form builder, a PDF renderer, a web-form server client, and ~30 dependencies. We want a renderer. See §5 for the measured comparison. |
+| **Split core from React** | The schema must be executable on a server (validate a submission against the same rules the client enforced) and in a browser. A React-coupled library cannot do that. |
+
+---
+
+## 2. What is built and working today
+
+```
+src/core/schema/      raw-schema.ts     typed view of Form.io JSON
+                      component-types.ts the component vocabulary
+                      ir.ts             the normalised tree
+                      parse.ts          raw JSON -> IR (never throws)
+src/core/conditional/ evaluate.ts       simple + JSON Logic conditionals
+src/core/validation/  validate.ts       schema-driven validation
+src/core/layout/      wizard.ts         pages, navigation, page validation
+src/react/            FormRenderer.tsx  the surface
+                      Layout.tsx        panels / columns / tabs / tables
+                      Field.tsx         one component per input type
+                      useFormState.ts   the state hook
+```
+
+**Verified working** (67 tests, 5 files, all passing):
+
+- Parses the sample race-registration schema exactly: 5 inputs, 2-column grid,
+  required flags, `attributes.size: "4"`, submit button typed as an action.
+- Never throws on malformed input; reports problems as `ParseIssue` objects.
+- Does not mutate the source schema.
+- Validation: required, min/max, pattern, email, URL, option membership,
+  custom JSON Logic, per-component error-message overrides.
+- Hidden fields are not validated (a hidden field's value is not submitted).
+- Conditional visibility: simple `{show, when, eq}`, `eq` arrays, `and`/`or`,
+  and JSON Logic — with both `{"var": "field"}` and `{"var": "data.field"}` spellings.
+- Wizard: root panels become pages, conditional pages disappear, advancing is
+  gated on the current page's fields, going back is never gated.
+- React: label/input association, `aria-invalid`, `aria-describedby`,
+  `role="alert"` error regions, `aria-current="step"`, focus moves to the first
+  invalid field on failed submit.
+
+**Not yet built** — see §6.
+
+---
+
+## 3. The Form.io schema model, as implemented
+
+### 3.1 Component taxonomy
+
+Form.io's components fall into three roles, and the IR makes the distinction explicit:
+
+| Role | Types | Behaviour |
+|---|---|---|
+| `layout` | `panel`, `columns`, `fieldset`, `table`, `tabs`, `well`, `content`, `htmlelement`, `container` | Hold no data. Children write to the submission root. |
+| `input` | `textfield`, `textarea`, `number`, `password`, `email`, `url`, `phoneNumber`, `checkbox`, `radio`, `selectboxes`, `select`, `datetime`, `day`, `time`, `currency`, `survey`, `hidden`, `signature`, `file` | Carry a `key`, produce a submission value. |
+| `action` | `button` | Trigger behaviour. Never produce a value. |
+
+`custom` is **deliberately excluded**: a custom component's schema is a
+formio.js plugin, and rendering it requires the plugin's own implementation.
+Supporting it would be a false promise.
+
+### 3.2 The IR
+
+Every node carries:
+
+- `path` — a stable dot-joined identity (`components.0.components.0.columns.1.components.0`).
+  This is what the conditional engine scopes against and what validation
+  errors report against. It is also the basis of the DOM ids, so a field's
+  error can be focused by id.
+- `raw` — the source node, verbatim, so a consumer needing an unmodelled
+  property can still reach it.
+- `key`, `label`, `role`, `hidden`, `tableView`, `validation`, `conditional`,
+  `options`, `children` (by container kind).
+
+### 3.3 Container shapes
+
+The container kinds are structurally different, and the IR keeps them separate
+rather than flattening them into one `children` array:
+
+| Kind | Children live in |
+|---|---|
+| `panel`, `fieldset`, `container` | `components` |
+| `columns` | `columns[].components` (+ `width`, `offset`, `size`) |
+| `tabs` | `tabs[].components` (+ `label`, `key`) |
+| `table` | `rows[].components` |
+
+Flattening these would lose the grid geometry and the tab identity, so they stay
+distinct — and the layout renderer dispatches on them.
+
+---
+
+## 4. What still has to be built
+
+Ordered by dependency. Each phase names its exit criterion.
+
+### Phase 1 — Submission shaping and the data contract
+
+**Why it matters now.** The renderer produces a flat `{key: value}` map, which
+is right for Form.io's simple forms but wrong for forms with **nested data** —
+`data` components, nested `key` paths (`parent.child`), and repeating rows.
+Form.io supports all three, and a form that uses them will silently produce the
+wrong submission.
+
+- A **submission shaper** that maps the IR + flat data → the nested shape the
+  schema implies.
+- Support for `data` components (keyed sub-objects).
+- Support for dotted `key` paths (`address.city`).
+- A **round-trip test**: shape(data) → unshape → data must be identity.
+
+**Exit criterion:** a schema using a dotted key and a `data` component submits
+the nested shape, and the server can validate it back.
+
+### Phase 2 — The remaining input types
+
+Currently unimplemented: `survey`, `signature`, `file`.
+
+- `file` needs an upload surface (and a server contract) — **this is a product
+  decision, not just an implementation one.** Does the library own the upload
+  transport, or does the consumer provide an uploader?
+- `signature` needs a canvas signature pad; needs a product decision on whether
+  the value is a data URL or a blob.
+- `survey` is a low-value rating widget; it can be deferred indefinitely.
+
+**Exit criterion:** `file` renders and submits; the other two are either
+implemented or explicitly documented as unsupported.
+
+### Phase 3 — Submission transport and the server contract
+
+The library is currently a **renderer only**. A consumer has to write the
+network layer. The library should own a small, explicit contract:
+
+- `onSubmit(data)` — already there.
+- A **server-side validation helper**: `validateSubmission(schema, data)` is
+  already in `core`, so a server can validate a submission against the same
+  schema. This is the single biggest value of the core/React split and it
+  needs a documented pattern (an Express/Fastify middleware example).
+
+**Exit criterion:** a documented server pattern that re-validates a submission
+against the schema, with a test proving the server and client agree.
+
+### Phase 4 — Wizard depth
+
+The wizard currently treats each root panel as one flat page. Real "wizard
+intelligence" needs:
+
+- **Conditional pages** — done (a page whose condition is false disappears).
+- **Page-level branching** — a page whose *content* depends on an earlier
+  answer. Partially supported: conditional fields inside a page work.
+- **Per-page validation scopes** — done.
+- **Progress persistence** — a user who abandons a wizard halfway should be
+  able to resume. Needs a decision: is that localStorage, or the server?
+- **Wizard with sections inside panels** — Form.io's builder allows a panel
+  inside a panel; only the root level is a page. Current behaviour (root
+  panels only) matches Form.io, but a nested panel inside a page does not
+  become a sub-step. **Decision needed:** should it?
+
+**Exit criterion:** the wizard handles nested panels, and the resume behaviour
+is decided and implemented.
+
+### Phase 5 — Theming and design-system alignment
+
+The stylesheet uses CSS custom properties on `.fx-form`, which is the right
+mechanism, but the palette is not the workspace's design system.
+
+The `noetroniq-design-system` token file
+(`noetroniq.design-tokens.v3_1.json`) has the colour, spacing and typography
+scales. A theme bridge should:
+
+- Map the design tokens onto the `--fx-*` properties.
+- Ship at least one theme derived from the design system.
+- Keep the renderer theme-agnostic: a consumer can override any property.
+
+**Exit criterion:** the demo renders with the design system's tokens, and the
+token mapping is documented.
+
+### Phase 6 — Accessibility audit
+
+The renderer already implements the contract in §2, but a formal audit is
+still needed:
+
+- Axe-core scan of every sample, in single-page and wizard mode, with errors
+  shown and cleared.
+- Keyboard-only walkthrough of a wizard (can you reach and fix a field that
+  failed on a page you have already left?).
+- Screen-reader pass (NVDA or VoiceOver) over the error announcement path.
+- Focus management on page change — **currently focus is NOT moved when the
+  wizard advances**, which is a known gap.
+
+**Exit criterion:** an axe-core run is clean, and the focus gap is closed.
+
+### Phase 7 — Schema authoring ergonomics (no builder)
+
+Not a WYSIWYG builder, but the schema is authored by hand or by the Form.io
+builder, and both need support:
+
+- **A schema authoring guide** — the Form.io dialect as this renderer
+  understands it, with the unsupported types listed explicitly.
+- **A schema linter** — a CLI that reads a Form.io JSON and reports what the
+  renderer will do with it: unsupported types, duplicate keys, missing labels,
+  inputs with no `validate` on a required-looking field, orphan panels.
+- **Round-trip fixtures** — a corpus of real Form.io schemas, parsed and
+  asserted against expected IR shapes. This is the regression net for
+  compatibility, and it is the thing that will actually tell us whether we are
+  compatible with Form.io.
+
+**Exit criterion:** a linter CLI, and a fixture corpus of at least 20 real
+schemas with expected parse results.
+
+### Phase 8 — Compatibility verification against formiojs
+
+The compatibility claim is currently "we implement the documented schema."
+That is weaker than it should be.
+
+- Run the same schema through **both** `formiojs` (as a reference) and this
+  renderer, and compare the parsed IRs against formiojs's own internal
+  component tree.
+- Compare validation results for the same submission.
+- Compare conditional visibility for the same data.
+
+**Exit criterion:** a conformance report showing field-for-field agreement on
+the fixture corpus, and a documented list of every divergence.
+
+---
+
+## 5. Dependency and licensing analysis
+
+Measured from the npm registry (2026-12-08):
+
+| Package | Version | Licence | Unpacked | Role |
+|---|---|---|---|---|
+| `formiojs` | 4.x | MIT | ~4.4 MB | Full formio.js: builder + renderer + PDF + server client |
+| `@formio/js` | 1.x | MIT | — | The maintained successor to `formiojs` |
+| `@formio/renderer` | — | MIT | — | Renderer-only package |
+| `@formio/validator` | — | MIT | — | Validation-only package |
+| `@formio/core` | — | MIT | — | Core primitives |
+| `@formio/bootstrap` | — | MIT | — | Bootstrap-themed templates |
+| `formio` | — | MIT | — | The Form.io **server** (Node) |
+| `formio-validator` | — | MIT | — | Legacy validator |
+
+**Findings:**
+
+1. **Everything in the Form.io family is MIT.** There is no licensing barrier
+   to using `@formio/renderer` or `@formio/validator` if we wanted to.
+2. **`formiojs` is the wrong shape for this project.** It carries the builder
+   (explicitly out of scope), the PDF renderer, and ~30 dependencies. Our
+   renderer needs the schema semantics, the layout, the conditional engine and
+   the validation — which is roughly 20% of that package.
+3. **The `@formio/*` split packages are the more interesting comparison.**
+   `@formio/validator` does validation against a Form.io schema; adopting it
+   would mean handing it the schema and receiving errors, rather than
+   re-implementing the rules. **This deserves a spike** before Phase 3 commits
+   to owning the server contract — if `@formio/validator` covers the rules we
+   implemented, adopting it is less code and more fidelity. The counter-argument
+   is bundle size and the risk of a MIT dependency becoming the de-facto spec:
+   our IR is our own contract and we already own it.
+4. **`json-logic-js` (MIT) is the correct conditional engine.** Form.io's
+   `conditional.json` and `validate.json` are JSON Logic. Re-implementing JSON
+   Logic would be a bug farm for no benefit.
+
+**Recommendation:** stay with the current implementation for the core, but
+**spike `@formio/validator` against our validator** before Phase 3. If it
+matches on the fixture corpus, prefer it for the server path and keep ours for
+the client path — or drop ours entirely if the fidelity gain justifies the
+dependency.
+
+---
+
+## 6. Risks
+
+| Risk | Likelihood | Impact | Mitigation |
+|---|---|---|---|
+| **Nested submissions** are wrong (Phase 1 not done) | High — any real Form.io form with nested data | High | Phase 1 is the next phase. Block any claim of "Form.io compatible" until it lands. |
+| **The compatibility claim is unverified** | Certain — we have not compared against formiojs | Medium | Phase 8. Until then, say "implements the documented schema", not "compatible". |
+| **Form.io schema drift** | Medium | Medium | The fixture corpus (Phase 7) is the detector. A schema that formiojs accepts and we reject is a bug report. |
+| **Focus management on wizard page change** | Certain — it is not implemented | Medium | Phase 6. Keyboard users are currently stranded on page change. |
+| **The renderer grows into a framework** | Medium | Medium | The core/React split is the guard. If core ever imports React, the split has failed. |
+| **`@formio/validator` would have been the right choice** | Medium | Medium | Spike it in Phase 3 before committing to the server contract. |
+
+---
+
+## 7. Open decisions for the user
+
+1. **File upload** — does the library own the transport, or does the consumer
+   provide an uploader? (Phase 2)
+2. **Nested panels in a wizard** — should a panel inside a panel become a
+   sub-step, or stay inline? Form.io's own wizard keeps it inline. (Phase 4)
+3. **Wizard resume** — localStorage or server-side? (Phase 4)
+4. **`@formio/validator`** — spike it, or stay self-contained? (Phase 5 of
+   the analysis above)
+5. **Theme** — bind to `noetroniq-design-system` tokens, or keep the renderer
+   theme-agnostic and let consumers theme it? (Phase 5)
+
+---
+
+## 8. Immediate next step
+
+**Phase 1 — submission shaping.** It is the only phase where the current
+renderer produces *wrong output* rather than *incomplete output*. The nested
+submission shape and the dotted-key handling must be right before any form is
+shipped.
+
+Concretely: a `shapeSubmission(ir, data)` function in `core/schema`, plus
+tests for dotted keys, `data` components, and round-trip identity.

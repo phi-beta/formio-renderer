@@ -1,0 +1,77 @@
+{
+  "name": "formio-renderer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Render Form.io JSON schemas as professional, accessible, themeable forms. Typed IR + validation + conditional engine + wizard mode. No WYSIWYG builder.",
+  "license": "MIT",
+  "main": "./dist/lib/index.js",
+  "module": "./dist/lib/index.js",
+  "types": "./dist/lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/lib/index.d.ts",
+      "default": "./dist/lib/index.js"
+    },
+    "./core": {
+      "types": "./dist/lib/core/index.d.ts",
+      "default": "./dist/lib/core/index.js"
+    },
+    "./react": {
+      "types": "./dist/lib/react/index.d.ts",
+      "default": "./dist/lib/react/index.js"
+    }
+  },
+  "files": [
+    "dist/lib",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "vite --port 5196 --strictPort --host 127.0.0.1",
+    "start": "vite --port 5196 --strictPort --host 127.0.0.1",
+    "stop": "node scripts/stop.cjs 5196",
+    "build": "tsc -p tsconfig.lib.json && vite build",
+    "build:lib": "tsc -p tsconfig.lib.json",
+    "preview": "vite preview --port 5196 --strictPort --host 127.0.0.1",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "lint": "tsc --noEmit -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "json-logic-js": "^2.0.5"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^25.0.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true
+  }
+}
