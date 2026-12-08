@@ -152,7 +152,7 @@ export const WIZARD_PAGE_TEMPLATE: PageTemplate = {
   <header class="fx-page__header">
     <h1 class="fx-page__title">[% title %]</h1>
     [% IF isWizard %]
-    <p class="fx-page__progress" role="status">Step [% pageNumber %] of [% pageCount %]</p>",
+    <p class="fx-page__progress" role="status">Step [% pageNumber %] of [% pageCount %]</p>
     [% END %]
   </header>
 

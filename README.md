@@ -425,3 +425,33 @@ conditional form.
 | `scripts/publish-form.mjs` | produces the published document |
 | `scripts/publish-check.py` | the published document works in a real browser (10-11 checks) |
 | `scripts/a11y-standalone-scan.py` | axe-core finds no violations (2/2 clean) |
+| `tests/stylesheet.test.ts` | The stylesheets style the classes the renderer emits |
+
+### The styling contract
+
+The field renderer emits a fixed set of class names — `fx-field`,
+`fx-label`, `fx-input`, `fx-fieldset`, `fx-choice`, `fx-checkbox`,
+`fx-errors`, `fx-error`, `fx-help`, `fx-required`, `fx-unsupported` — and
+the standalone export and the published document each carry a stylesheet
+that styles them.
+
+The class names are a **public API**: a consumer can restyle a rendered
+form without forking the renderer. But that makes the two sides a
+contract, and a stylesheet that has drifted from the markup does not
+fail — it simply stops applying, and the form ships looking like it was
+never styled at all.
+
+That is not hypothetical: the standalone export's stylesheet was written
+against the class names from before the field renderer was rewritten, and
+the export shipped **unstyled** — default browser inputs, unaligned
+labels, a stray quotation mark above the first field. `tests/stylesheet.test.ts`
+now compares the classes the renderer emits against the classes each
+stylesheet styles, and requires that every class has a rule that applies
+**unconditionally** — a rule that only styles it in one state
+(`.fx-field--invalid .fx-input`) would leave every valid field unstyled.
+
+The same class of defect has a second instance: a template's source is
+copied **verbatim** into the output, so a stray character in it renders as
+visible text with no error anywhere. The template engine has no opinion
+about what a template should contain. The gate asserts that the rendered
+progress line is exactly the text, with nothing around it.

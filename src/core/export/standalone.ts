@@ -219,10 +219,24 @@ body {
 }
 .fx-standalone h1 { font-size: 1.5rem; margin: 0 0 1.25rem; }
 .fx-standalone h2 { font-size: 1.15rem; margin: 1.5rem 0 0.75rem; }
+/* The field markup's class names.
+ *
+ * These MUST match the ones the field renderer emits. They changed
+ * when the renderer was rewritten to carry the accessibility contract,
+ * and this stylesheet was not updated - so the export shipped an
+ * UNSTYLED form: default browser inputs, unaligned labels, a stray
+ * quotation mark above the first field.
+ *
+ * A stylesheet that has drifted from the markup does not fail - it
+ * simply stops applying, and the form looks like a form that was
+ * never styled at all. The check that catches it is to compare the
+ * class names the renderer emits against the ones the stylesheet
+ * styles.
+ */
 .fx-field { margin-bottom: 1.1rem; }
-.fx-field__label { display: block; font-weight: 600; margin-bottom: 0.3rem; }
-.fx-field__required { color: var(--fx-error); margin-left: 0.15rem; }
-.fx-field__control {
+.fx-label { display: block; font-weight: 600; margin-bottom: 0.3rem; }
+.fx-required { color: var(--fx-error); margin-left: 0.15rem; }
+.fx-input {
   width: 100%;
   box-sizing: border-box;
   padding: 0.55rem 0.65rem;
@@ -232,14 +246,35 @@ body {
   border: 1px solid var(--fx-border);
   border-radius: 6px;
 }
-.fx-field__control:focus-visible {
+.fx-input:focus-visible {
   outline: 3px solid var(--fx-accent);
   outline-offset: 2px;
 }
-.fx-field--invalid .fx-field__control { border-color: var(--fx-error); }
-.fx-field__errors { margin: 0.35rem 0 0; padding-left: 1.1rem; color: var(--fx-error); }
-.fx-field__error { font-size: 0.9rem; }
-.fx-standalone__actions { margin-top: 1.5rem; }
+.fx-textarea { min-height: 7rem; resize: vertical; }
+.fx-select { appearance: auto; }
+.fx-field--invalid .fx-input { border-color: var(--fx-error); }
+.fx-fieldset {
+  border: 1px solid var(--fx-border);
+  border-radius: 6px;
+  padding: 0.9rem 1rem;
+}
+.fx-choice { display: flex; gap: 0.4rem; align-items: baseline; margin: 0.3rem 0; }
+.fx-choice-label { font-weight: 400; }
+.fx-checkbox { width: 1.05rem; height: 1.05rem; margin-right: 0.4rem; }
+.fx-help { color: var(--fx-fg); font-size: 0.9rem; margin: 0.25rem 0 0; }
+.fx-errors { color: var(--fx-error); font-size: 0.9rem; margin: 0.3rem 0 0; }
+.fx-error { margin: 0.15rem 0; }
+.fx-unsupported { color: var(--fx-error); font-size: 0.9rem; margin: 0.25rem 0 0; }
+.fx-standalone__actions {
+  margin-top: 1.5rem;
+  /* The buttons are concatenated without a separator, so the spacing
+   * between them is the LAYOUT's job. Without this they butt against
+   * each other and read as one malformed control. */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
 .fx-button {
   padding: 0.6rem 1.1rem;
   font: inherit;

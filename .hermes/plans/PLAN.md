@@ -464,3 +464,46 @@ as data.
   the empty submit.
 - The nested form POSTs `contact.email` and `address[city]` — the submission
   paths, which is what a server needs to rebuild the nested object.
+
+### What the screenshots revealed
+
+Rendering the three outputs and LOOKING at them - rather than counting
+assertions - found three defects that every functional gate had passed:
+
+1. **The standalone export shipped unstyled.** Its stylesheet was written
+   against the class names from BEFORE the field renderer was rewritten
+   (`fx-field__control`, `fx-field__label`, `fx-field__errors`), so it
+   styled nothing the renderer emits. The form rendered with default
+   browser inputs and unaligned labels - and every check still passed,
+   because the markup was correct and the assertions were about the
+   markup.
+
+2. **A stray `",` rendered as visible text.** The wizard's progress line
+   read `Step 1 of 3",`. The template's SOURCE carries a stray quote and
+   comma from an earlier patch, and a template's source is copied
+   VERBATIM into the output. The template engine has no opinion about
+   what a template should contain, so it rendered the punctuation
+   faithfully - with no error anywhere.
+
+3. **The Back and Next buttons overlapped.** They are concatenated
+   without a separator, so the spacing between them is the LAYOUT's job.
+   Without a flex gap they butted against each other and read as one
+   malformed control.
+
+The lesson is the one the a11y gate already taught: **a check that
+counts things does not see a thing that looks wrong.** Every functional
+gate was green on an export that looked broken.
+
+`tests/stylesheet.test.ts` now compares the classes the renderer emits
+against the classes each stylesheet styles, and requires that every class
+has a rule that applies UNCONDITIONALLY - a rule that only styles it in
+one state (`.fx-field--invalid .fx-input`) would leave every VALID field
+unstyled, and a rename that leaves only the compound rule behind
+passes a naive check.
+
+The gate is proven non-vacuous: renaming `.fx-input` back to
+`.fx-field__control` turns TWO tests red, and reintroducing the stray
+`",` turns a third red.
+
+**REFLEX for any output with a stylesheet: LOOK at it.** A screenshot is
+a check that a count is not.

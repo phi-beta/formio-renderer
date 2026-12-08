@@ -247,6 +247,12 @@ body {
 .fx-errors { color: var(--fx-danger); font-size: 0.9rem; margin: 0.3rem 0 0; }
 .fx-error { margin: 0.15rem 0; }
 .fx-choice { display: flex; gap: 0.4rem; align-items: baseline; }
+.fx-choice-label { font-weight: 400; }
+.fx-checkbox { width: 1.05rem; height: 1.05rem; margin-right: 0.4rem; }
+.fx-unsupported { color: var(--fx-danger); font-size: 0.9rem; margin: 0.25rem 0 0; }
+.fx-field--invalid .fx-input { border-color: var(--fx-danger); }
+.fx-textarea { min-height: 7rem; resize: vertical; }
+.fx-select { appearance: auto; }
 .fx-fieldset { border: 1px solid var(--fx-border); border-radius: 6px; padding: 0.9rem 1rem; }
 .fx-button {
   font: inherit;
