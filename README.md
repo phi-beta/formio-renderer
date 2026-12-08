@@ -212,6 +212,24 @@ Set `"display": "wizard"` on the form. Each root-level panel becomes a page.
 A page whose condition is false is removed from the flow. Advancing is gated
 on the current page's fields; going back is never gated.
 
+A wizard works in **all three outputs** - the React renderer, the standalone
+export and the published document:
+
+| Output | Behaviour |
+|---|---|
+| React | one page at a time, with Next / Back |
+| Standalone export | one page at a time, with Next / Back |
+| Published document | every page as a labelled section, because a static document has no runtime to move between pages |
+
+The navigation is part of the runtime, not the template - a template author
+never has to remember to add it. The submit button appears on the LAST page
+only: a form that could be submitted half-way through is a form that submits
+incomplete data.
+
+Validation errors are shown only once the user has tried to submit, or has
+touched the page they are on. A form that greets the user with "First Name is
+required" before they have typed anything looks broken rather than ready.
+
 ---
 
 ## Architecture

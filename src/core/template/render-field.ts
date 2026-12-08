@@ -19,7 +19,10 @@ import { evaluateVisibility } from '../conditional/evaluate.js';
 import type { ValidationIssue } from '../validation/validate.js';
 
 /** Renders a field's markup for a template. */
-export type FieldRenderer = (key: string, options: { idPrefix?: string | undefined }) => string;
+export type FieldRenderer = (
+  key: string,
+  options?: { idPrefix?: string | undefined },
+) => string;
 
 /** Options for building a field renderer. */
 export interface FieldRendererOptions {
@@ -31,6 +34,17 @@ export interface FieldRendererOptions {
   errors?: Readonly<Record<string, readonly ValidationIssue[]>> | undefined;
   /** The id prefix. Must be unique per form on a page. */
   idPrefix?: string | undefined;
+  /**
+   * The keys of the fields that belong on the CURRENT page.
+   *
+   * When this is set, a field that is not on the current page renders as
+   * nothing. That is what makes a multi-page form work through a
+   * template: the template iterates every page's fields, and the page
+   * filter decides which page is showing.
+   *
+   * When it is unset, every field renders - the single-page behaviour.
+   */
+  pageKeys?: readonly string[] | undefined;
 }
 
 /** Escapes a value for use in an HTML attribute or text node. */
@@ -74,11 +88,14 @@ function htmlInputType(node: FormNode): string {
  * decide WHERE the field goes, not how it is marked up.
  */
 export function createFieldRenderer(options: FieldRendererOptions): FieldRenderer {
-  const { ir, data = {}, errors = {}, idPrefix = 'fx' } = options;
+  const { ir, data = {}, errors = {}, idPrefix = 'fx', pageKeys } = options;
   const byKey = new Map<string, FormNode>();
   for (const node of ir.inputs) {
     if (node.key) byKey.set(node.key, node);
   }
+  // A page filter is a SET of keys, so the lookup is O(1) rather than a
+  // scan per field.
+  const onPage = pageKeys ? new Set(pageKeys) : null;
 
   return (key: string): string => {
     const node = byKey.get(key);
@@ -87,6 +104,10 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
       // silently, so a template typo is visible in the output.
       return `<p class="fx-unsupported" role="note">No field with key <code>${escape(key)}</code>.</p>`;
     }
+
+    // A field that is not on the current page renders as nothing. This
+    // is what turns a flat field list into a multi-page form.
+    if (onPage && !onPage.has(key)) return '';
 
     if (!evaluateVisibility(node, data).visible) return '';
 
@@ -165,12 +186,20 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
             );
           })
           .join('');
-        const groupAttrs = [
-          `id="${escape(groupId)}"`,
-          `class="fx-fieldset"`,
-          `aria-required="${required ? 'true' : 'false'}"`,
-          `aria-invalid="${a11y.invalid ? 'true' : 'false'}"`,
-        ];
+        // The GROUP carries the label and the description. It does NOT
+        // carry `aria-invalid` or `aria-required`.
+        //
+        // A `fieldset` has the implicit role `group`, and `aria-invalid`
+        // is not an attribute a group may carry. Putting it there is a
+        // critical axe-core violation - and one this project had been
+        // carrying without noticing, because the only form the a11y
+        // gate scanned had no radio group in it.
+        //
+        // The invalid state belongs on the INPUTS, which is where
+        // `aria-invalid` is defined to apply, and the fieldset can
+        // reference the error message with `aria-describedby` - which
+        // IS allowed on a group.
+        const groupAttrs = [`id="${escape(groupId)}"`, `class="fx-fieldset"`];
         if (describedBy) groupAttrs.push(`aria-describedby="${escape(describedBy)}"`);
         parts.push(`<fieldset ${groupAttrs.join(' ')}>${legend}${choices}</fieldset>`);
         break;

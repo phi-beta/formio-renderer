@@ -17,6 +17,7 @@ import { parseForm } from '../schema/parse.js';
 import type { FormIR, FormNode, ParseIssue } from '../schema/ir.js';
 import { evaluateVisibility } from '../conditional/evaluate.js';
 import { validateSubmission } from '../validation/validate.js';
+import { buildWizard } from '../layout/wizard.js';
 import type { ValidationIssue } from '../validation/validate.js';
 import { renderTemplate } from './engine.js';
 import { createFieldRenderer } from './render-field.js';
@@ -35,6 +36,13 @@ export interface RenderFormOptions {
   idPrefix?: string | undefined;
   /** Extra values the template can read, alongside the form's own. */
   globals?: Readonly<Record<string, unknown>> | undefined;
+  /**
+   * The page to render, for a multi-page form.
+   *
+   * Zero-based. Omitted or out of range means the first page. A form
+   * that is not a wizard has one page, so this is safe to pass always.
+   */
+  page?: number | undefined;
 }
 
 /** The result of rendering a form through a template. */
@@ -58,7 +66,11 @@ export interface RenderFormResult {
  */
 export function templateData(
   ir: FormIR,
-  options: { data?: Readonly<Record<string, unknown>> | undefined; globals?: Readonly<Record<string, unknown>> | undefined } = {},
+  options: {
+    data?: Readonly<Record<string, unknown>> | undefined;
+    globals?: Readonly<Record<string, unknown>> | undefined;
+    page?: number | undefined;
+  } = {},
 ): Record<string, unknown> {
   const data = options.data ?? {};
 
@@ -69,10 +81,51 @@ export function templateData(
     if (node.key) fields[node.key] = node;
   }
 
+  // `pages` is the WIZARD structure: one entry per page, each with the
+  // fields that belong on it. A form that is not a wizard still has one
+  // page, so a template can iterate `pages` unconditionally.
+  //
+  // This is what lets a template render a multi-page form. A template
+  // that iterates `form.inputs` sees every field on one page, because
+  // `inputs` is the flat list.
+  const wizard = buildWizard(ir, data, options.page ?? 0);
+  const pages = wizard.pages.map((page) => ({
+    index: page.index,
+    title: page.title,
+    fields: page.nodes.filter((node) => node.role === 'input'),
+    nodes: page.renderNodes,
+  }));
+  const current = wizard.pages[wizard.current];
+
   return {
     ...(options.globals ?? {}),
     form: ir,
     fields,
+    pages,
+    // The current page, so a template can render only it.
+    currentPage: current
+      ? {
+          index: current.index,
+          title: current.title,
+          fields: current.nodes.filter((node) => node.role === 'input'),
+          nodes: current.renderNodes,
+          keys: current.nodes
+            .filter((node) => node.role === 'input')
+            .map((node) => node.key)
+            .filter((key): key is string => Boolean(key)),
+        }
+      : undefined,
+    isWizard: pages.length > 1,
+    pageCount: pages.length,
+    pageIndex: wizard.current,
+    // The 1-based page number.
+    //
+    // The template engine deliberately has no arithmetic - it can
+    // compare values but it cannot add one to another - so a template
+    // that wants "Step 1 of 3" cannot write `pageIndex + 1`. The
+    // number it needs is provided here instead, so a template author
+    // never has to know that.
+    pageNumber: wizard.current + 1,
     title: ir.title,
     name: ir.name,
     data,
@@ -87,15 +140,33 @@ export function templateData(
  * structure directly with `[% FOREACH node IN form.inputs %]`.
  */
 export function renderForm(options: RenderFormOptions): RenderFormResult {
-  const { schema, template, data = {}, errors = {}, idPrefix = 'fx', globals = {} } = options;
+  const { schema, template, data = {}, errors = {}, idPrefix = 'fx', globals = {}, page } = options;
 
   const parsed = parseForm(schema);
   const ir = parsed.ir;
 
-  const fieldRenderer = createFieldRenderer({ ir, data, errors, idPrefix });
+  // When a page is requested, only that page's fields render. The page
+  // filter is derived from the SAME wizard model the template data uses,
+  // so the two can never disagree about which page is showing.
+  const wizard = buildWizard(ir, data, page ?? 0);
+  const current = wizard.pages[wizard.current];
+  const pageKeys = current
+    ? current.nodes
+        .filter((node) => node.role === 'input')
+        .map((node) => node.key)
+        .filter((key): key is string => Boolean(key))
+    : undefined;
+
+  const fieldRenderer = createFieldRenderer({
+    ir,
+    data,
+    errors,
+    idPrefix,
+    ...(pageKeys ? { pageKeys } : {}),
+  });
 
   const rendered = renderTemplate(template, {
-    data: templateData(ir, { data, globals }),
+    data: templateData(ir, { data, globals, ...(page === undefined ? {} : { page }) }),
     fieldRenderer,
     idPrefix,
   });
@@ -118,7 +189,7 @@ export function renderForm(options: RenderFormOptions): RenderFormResult {
  */
 export function renderFormWithValidation(
   options: RenderFormOptions,
-): RenderFormResult & { valid: boolean } {
+): RenderFormResult & { valid: boolean; validationIssues: ValidationIssue[] } {
   const parsed = parseForm(options.schema);
   const validation = validateSubmission(parsed.ir, options.data ?? {});
 
@@ -130,7 +201,14 @@ export function renderFormWithValidation(
   }
 
   const result = renderForm({ ...options, errors: byKey });
-  return { ...result, valid: validation.valid };
+  // The validation issues are returned as well as being rendered, so a
+  // caller can tell WHICH page an issue belongs to. The rendered HTML
+  // only carries the issues for the page being shown.
+  return {
+    ...result,
+    valid: validation.valid,
+    validationIssues: validation.issues,
+  };
 }
 
 /** The fields that are currently visible, given the submission data. */

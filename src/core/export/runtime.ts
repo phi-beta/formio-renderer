@@ -58,6 +58,27 @@ export interface StandaloneDeps {
   ) => string;
   /** The field keys, in document order. */
   fieldKeys: (ir: unknown) => string[];
+  /**
+   * The pages of the form, in order.
+   *
+   * A form that is not a wizard has exactly one page, so the runtime can
+   * always ask for the pages and always find at least one.
+   */
+  pages?: (ir: unknown, data: Record<string, unknown>) => PageInfo[];
+  /**
+   * The keys of the fields on one page, for page-level validation.
+   */
+  pageKeys?: (ir: unknown, data: Record<string, unknown>, page: number) => string[];
+}
+
+/** What the runtime needs to know about one page. */
+export interface PageInfo {
+  /** Zero-based page index. */
+  index: number;
+  /** The page's title. */
+  title: string;
+  /** The paths of the page's input fields. */
+  keys: string[];
 }
 
 /**
@@ -80,6 +101,22 @@ export function createStandaloneRuntime(deps: StandaloneDeps) {
       const fieldKeys = deps.fieldKeys(ir);
       const values: Record<string, unknown> = {};
 
+      // The page state. A form that is not a wizard has one page, so
+      // `page` is always valid and the navigation is simply not shown.
+      let page = 0;
+      // Whether the user has tried to submit. Until they have, no
+      // validation error is shown - a form that greets the user with
+      // "First Name is required" before they have typed anything looks
+      // broken rather than ready.
+      let submitted = false;
+      // Whether the user has tried to move to another page. Moving on
+      // validates the page being left, so its errors appear.
+      let pageTouched = false;
+      const pages = (): PageInfo[] => deps.pages?.(ir, values) ?? [];
+      const pageCount = (): number => Math.max(1, pages().length);
+      const pageKeys = (index: number): string[] =>
+        deps.pageKeys?.(ir, values, index) ?? fieldKeys;
+
       // Created once and reused, so a re-render does not detach the
       // form or wipe the status message.
       let formEl: HTMLFormElement | null = null;
@@ -88,7 +125,12 @@ export function createStandaloneRuntime(deps: StandaloneDeps) {
       const render = (): void => {
         const validation = deps.validate(ir, values);
         const errors: Record<string, ValidationIssue[]> = {};
+        // The validation RUNS always - it is how the field renderer
+        // knows which fields to mark - but the issues are only PASSED
+        // to the renderer once they should be visible.
+        const visible = submitted || pageTouched;
         for (const issue of validation.issues) {
+          if (!visible) continue;
           const bucket = errors[issue.key] ?? [];
           bucket.push(issue);
           errors[issue.key] = bucket;
@@ -99,6 +141,7 @@ export function createStandaloneRuntime(deps: StandaloneDeps) {
           data: values,
           errors,
           idPrefix: 'fx',
+          page,
         });
 
         // The runtime owns the submit affordance and the status
@@ -163,10 +206,30 @@ export function createStandaloneRuntime(deps: StandaloneDeps) {
             ? active.selectionEnd
             : null;
 
+        // The actions region. The submit button appears only on the LAST
+        // page of a multi-page form - a form that could be submitted
+        // half-way through is a form that submits incomplete data.
+        const total = pageCount();
+        const isWizard = total > 1;
+        const isLast = page >= total - 1;
+        const nav = isWizard
+          ? '<button class="fx-button fx-button--secondary" type="button" data-page-back' +
+            (page === 0 ? ' disabled' : '') +
+            '>Back</button>' +
+            (isLast
+              ? ''
+              : '<button class="fx-button fx-button--primary" type="button" data-page-next>Next</button>')
+          : '';
+        const submit =
+          isWizard && !isLast
+            ? ''
+            : '<button class="fx-button" type="submit" data-submit>Submit</button>';
+
         formEl.innerHTML =
           rendered.html +
           '<div class="fx-standalone__actions">' +
-          '<button class="fx-button" type="submit" data-submit>Submit</button>' +
+          nav +
+          submit +
           '</div>';
 
         // Restore the values into the NEW controls.
@@ -260,6 +323,60 @@ export function createStandaloneRuntime(deps: StandaloneDeps) {
         // The input listeners are attached to the CONTROLS, and the
         // controls are replaced on each re-render, so they do not
         // accumulate.
+
+        // The page navigation. Moving FORWARD validates the page being
+        // left: a wizard that let the user skip past a required field
+        // would collect incomplete data. Moving BACK does not - the
+        // user is not asserting anything, and blocking them from
+        // going back would be hostile.
+        //
+        // The form element is captured in a local because TypeScript
+        // cannot narrow a `let` that is assigned in another closure.
+        // It is always created by the time the controls are wired.
+        const form = formEl as HTMLFormElement;
+        const nextButton = form.querySelector<HTMLButtonElement>('[data-page-next]');
+        if (nextButton) {
+          nextButton.addEventListener('click', () => {
+            for (const element of Array.from(
+              container.querySelectorAll<HTMLInputElement>('[data-fx-key] [name]'),
+            )) {
+              readValue(element);
+            }
+            pageTouched = true;
+            const validation = deps.validate(ir, values);
+            const keys = new Set(pageKeys(page));
+            const blocking = validation.issues.filter(
+              (issue) => keys.has(issue.key) || keys.has(issue.path),
+            );
+            if (blocking.length > 0) {
+              render();
+              setStatus('Please correct the highlighted fields on this page.', 'error');
+              return;
+            }
+            page = Math.min(page + 1, pageCount() - 1);
+            render();
+            focusFirstField();
+          });
+        }
+
+        const backButton = form.querySelector<HTMLButtonElement>('[data-page-back]');
+        if (backButton) {
+          backButton.addEventListener('click', () => {
+            page = Math.max(0, page - 1);
+            render();
+            focusFirstField();
+          });
+        }
+      };
+
+      // Move focus to the first control of the current page, so a
+      // screen-reader user is told where they have landed after moving
+      // between pages.
+      const focusFirstField = (): void => {
+        const first = formEl?.querySelector<HTMLInputElement>(
+          '[data-fx-key] input, [data-fx-key] select, [data-fx-key] textarea',
+        );
+        first?.focus();
       };
 
       const setStatus = (message: string, kind: 'ok' | 'error'): void => {
@@ -274,6 +391,13 @@ export function createStandaloneRuntime(deps: StandaloneDeps) {
         )) {
           readValue(element);
         }
+
+        // The user has now tried to submit, so the validation errors
+        // become visible. Before this point they were suppressed - a
+        // form that greets the user with "First Name is required" before
+        // they have typed anything looks broken rather than ready.
+        submitted = true;
+        pageTouched = true;
 
         const validation = deps.validate(ir, values);
         if (!validation.valid) {

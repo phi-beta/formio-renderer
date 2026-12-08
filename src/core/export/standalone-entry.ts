@@ -21,6 +21,7 @@ import {
 } from '../submission/submission.js';
 import { createStandaloneRuntime } from './runtime.js';
 import { STANDALONE_RUNTIME_GLOBAL } from './standalone.js';
+import { buildWizard } from '../layout/wizard.js';
 
 /**
  * The field PATHS, in document order.
@@ -66,6 +67,26 @@ export function buildRuntime() {
     serialise: serialiseSubmission,
     filename: submissionFilename,
     fieldKeys: (ir) => fieldPaths(ir as FormIR),
+    pages: (ir, data) => {
+      const wizard = buildWizard(ir as FormIR, data);
+      return wizard.pages.map((page) => ({
+        index: page.index,
+        title: page.title,
+        keys: page.nodes
+          .filter((node) => node.role === 'input')
+          .map((node) => node.dataPath ?? node.key)
+          .filter((key): key is string => Boolean(key)),
+      }));
+    },
+    pageKeys: (ir, data, index) => {
+      const wizard = buildWizard(ir as FormIR, data, index);
+      const current = wizard.pages[wizard.current];
+      if (!current) return [];
+      return current.nodes
+        .filter((node) => node.role === 'input')
+        .map((node) => node.dataPath ?? node.key)
+        .filter((key): key is string => Boolean(key));
+    },
   });
 }
 

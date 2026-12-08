@@ -126,31 +126,102 @@ def main(argv):
         )
         check(not dangling, "no dangling aria-labelledby", f"{dangling}")
 
-        # Submitting empty must produce an error message.
+        # A multi-page form puts the submit control on its LAST page, so
+        # the check navigates there first. A single-page form has no
+        # Next button, and this is a no-op for it.
+        #
+        # The navigation moves forward one page at a time, and it is
+        # BLOCKED by a required field that is empty - so the fields are
+        # filled in as the check walks forward.
+        guard = 0
+        while page.locator("[data-page-next]").count() > 0 and guard < 20:
+            guard += 1
+            for name, value in (
+                ("firstName", "Ada"),
+                ("lastName", "Lovelace"),
+                ("email", "ada@example.com"),
+                ("emailAddress", "ada@example.com"),
+                ("course", None),
+                ("language", None),
+                ("acceptTerms", None),
+            ):
+                control = page.query_selector("[name='%s']" % name)
+                if control is None:
+                    continue
+                kind = control.evaluate("el => el.type")
+                if kind == "radio" or kind == "checkbox":
+                    if not control.is_checked():
+                        control.click()
+                        page.wait_for_timeout(120)
+                elif kind == "text" or kind == "email" or kind == "number":
+                    control.fill(value or "x")
+                    page.wait_for_timeout(120)
+            page.locator("[data-page-next]").click()
+            page.wait_for_timeout(250)
+
+        # Submitting empty must produce an error message - but only if
+        # the form HAS a required field. A form whose fields are all
+        # optional submits perfectly well when empty, and demanding an
+        # error from it would be demanding a defect.
         submit = page.locator("[data-submit]")
         check(submit.count() == 1, "there is a submit control")
+
+        has_required = page.evaluate(
+            """() => document.querySelectorAll('[data-fx-key] [required]').length > 0"""
+        )
         submit.click()
         page.wait_for_timeout(300)
 
-        alerts = page.locator("[role=alert]")
-        check(alerts.count() > 0, "an empty submit reports an error", f"alerts={alerts.count()}")
+        if has_required:
+            alerts = page.locator("[role=alert]")
+            check(alerts.count() > 0, "an empty submit reports an error", f"alerts={alerts.count()}")
 
-        invalid = page.evaluate(
-            """() => document.querySelectorAll('[aria-invalid="true"]').length"""
-        )
-        check(invalid > 0, "the invalid field is marked", f"aria-invalid count={invalid}")
+            invalid = page.evaluate(
+                """() => document.querySelectorAll('[aria-invalid="true"]').length"""
+            )
+            check(invalid > 0, "the invalid field is marked", f"aria-invalid count={invalid}")
+        else:
+            check(True, "the form has no required fields, so an empty submit is valid")
 
         # Filling it in must produce a download.
         # Fill with values that PASS validation - an invalid email
         # would fail the form and never produce a download, which
         # would make the download check meaningless.
         VALID = {"email": "test@example.com", "number": "42"}
-        for f in fields:
-            if f["tag"] == "INPUT" and f.get("type") not in ("checkbox", "radio"):
-                page.fill(
-                    f'[data-fx-key="{f["key"]}"] input[name="{f["key"]}"]',
-                    VALID.get(f.get("type") or "", "test value"),
+        # The controls that are IN THE DOM NOW are filled, not the ones
+        # that were on the page when the document loaded. In a
+        # multi-page form the check has navigated to the last page, so
+        # the earlier pages' controls are gone.
+        for f in page.evaluate(
+            """() => Array.from(document.querySelectorAll('[data-fx-key]'))
+                .map(w => {
+                    const control = w.querySelector('input, select, textarea');
+                    if (!control) return null;
+                    return {
+                        key: w.getAttribute('data-fx-key'),
+                        name: control.getAttribute('name'),
+                        type: control.type,
+                    };
+                })
+                .filter(Boolean)"""
+        ):
+            if f["type"] in ("checkbox", "radio"):
+                # A required checkbox has to be CHECKED for the form to
+                # submit, so it cannot be skipped the way an optional
+                # one can.
+                control = page.query_selector(
+                    f'[data-fx-key="{f["key"]}"] input[name="{f["name"]}"]'
                 )
+                if control is not None and not control.is_checked():
+                    control.click()
+                    page.wait_for_timeout(150)
+                continue
+            page.fill(
+                f'[data-fx-key="{f["key"]}"] input[name="{f["name"]}"], '
+                f'[data-fx-key="{f["key"]}"] textarea[name="{f["name"]}"], '
+                f'[data-fx-key="{f["key"]}"] select[name="{f["name"]}"]',
+                VALID.get(f["type"] or "", "test value"),
+            )
 
         page.wait_for_timeout(200)
         with page.expect_download(timeout=5000) as dl_info:
@@ -201,3 +272,4 @@ def main(argv):
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))
+

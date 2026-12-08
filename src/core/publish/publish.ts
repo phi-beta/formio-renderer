@@ -24,7 +24,7 @@
  */
 
 import { renderForm, renderFormWithValidation } from '../template/render-form.js';
-import { resolvePageTemplate } from '../template/page-templates.js';
+import { resolvePageTemplate, resolvePageTemplateForForm } from '../template/page-templates.js';
 import { escapeForHtml } from '../template/engine.js';
 import { THEME_VARIABLES } from '../theme/theme.js';
 import type { ValidationIssue } from '../validation/validate.js';
@@ -72,17 +72,38 @@ export interface PublishResult {
 export function publishDocument(options: PublishOptions): PublishResult {
   const schema = options.schema;
   const title = options.title ?? readTitle(schema);
-  const template = resolvePageTemplate(options.template);
+  const template = resolvePageTemplateForForm(
+    options.template,
+    isWizardSchema(schema),
+  );
   const lang = options.lang ?? 'en';
 
-  const rendered = renderFormWithValidation({
-    schema,
-    template,
-    data: options.data ?? {},
-    errors: options.errors ?? {},
-    idPrefix: options.idPrefix ?? 'fx',
-    globals: options.globals ?? {},
-  });
+  // A published document is STATIC. It has no runtime, so it cannot
+  // move between pages - and a static document that showed only the
+  // FIRST page of a wizard would be a document that silently dropped
+  // most of the form.
+  //
+  // So the published document renders EVERY page, in order, each as its
+  // own section. The whole form is present.
+  const pageCount = isWizardSchema(schema) ? countPages(schema) : 1;
+  const sections: string[] = [];
+  let valid = true;
+  for (let index = 0; index < pageCount; index += 1) {
+    const rendered = renderFormWithValidation({
+      schema,
+      template,
+      data: options.data ?? {},
+      errors: options.errors ?? {},
+      idPrefix: options.idPrefix ?? 'fx',
+      globals: options.globals ?? {},
+      page: index,
+    });
+    if (!rendered.valid) valid = false;
+    const heading = pageCount > 1 ? `<h2 class="fx-page__subtitle">${escapeForHtml(pageTitle(schema, index))}</h2>` : '';
+    sections.push(
+      `<section class="fx-page__section" data-page="${index}">${heading}${rendered.html}</section>`,
+    );
+  }
 
   const html = `<!doctype html>
 <html lang="${escapeForHtml(lang)}">
@@ -98,13 +119,13 @@ ${DOCUMENT_CSS}
   </head>
   <body>
     <main class="fx-standalone">
-${rendered.html}
+${sections.join('\n')}
     </main>
   </body>
 </html>
 `;
 
-  return { html, valid: rendered.valid };
+  return { html, valid: valid };
 }
 
 /**
@@ -183,9 +204,61 @@ function themeCss(theme: ThemeTokens | undefined): string {
 function readTitle(schema: unknown): string {
   if (typeof schema === 'object' && schema !== null) {
     const title = (schema as { title?: unknown }).title;
-    if (typeof title === 'string' && title !== '') return title;
+    if (typeof title === 'string' && title.length > 0) return title;
   }
   return 'Form';
+}
+
+/**
+ * True when the schema is a multi-page form.
+ *
+ * A schema is a wizard when its display is `wizard`. Form.io's own
+ * convention: the top-level panels of a wizard form become its pages.
+ */
+function isWizardSchema(schema: unknown): boolean {
+  return (
+    typeof schema === 'object' &&
+    schema !== null &&
+    (schema as { display?: unknown }).display === 'wizard'
+  );
+}
+
+/**
+ * The number of pages a wizard schema has.
+ *
+ * A wizard's pages are its top-level panels. A wizard with no panels
+ * has one page.
+ */
+function countPages(schema: unknown): number {
+  if (typeof schema !== 'object' || schema === null) return 1;
+  const components = (schema as { components?: unknown }).components;
+  if (!Array.isArray(components)) return 1;
+  const panels = components.filter(
+    (component) =>
+      typeof component === 'object' &&
+      component !== null &&
+      (component as { type?: unknown }).type === 'panel',
+  );
+  return Math.max(1, panels.length);
+}
+
+/** The title of a wizard's page. */
+function pageTitle(schema: unknown, index: number): string {
+  if (typeof schema !== 'object' || schema === null) return `Page ${index + 1}`;
+  const components = (schema as { components?: unknown }).components;
+  if (!Array.isArray(components)) return `Page ${index + 1}`;
+  const panels = components.filter(
+    (component) =>
+      typeof component === 'object' &&
+      component !== null &&
+      (component as { type?: unknown }).type === 'panel',
+  );
+  const panel = panels[index];
+  if (panel && typeof panel === 'object' && panel !== null) {
+    const title = (panel as { title?: unknown }).title;
+    if (typeof title === 'string' && title.length > 0) return title;
+  }
+  return `Page ${index + 1}`;
 }
 
 /**

@@ -33,7 +33,8 @@ const templatePath = templateFlag >= 0 ? resolve(args[templateFlag + 1]) : undef
 
 const schema = JSON.parse(readFileSync(schemaPath, 'utf8'));
 
-// The page template: an explicit one, else the library default.
+// The page template: an explicit one, else the one that suits the
+// form's shape. A multi-page form gets the multi-page template.
 let template;
 if (templatePath) {
   template = readFileSync(templatePath, 'utf8');
@@ -49,7 +50,8 @@ if (templatePath) {
   const module = await import(
     `data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString('base64')}`
   );
-  template = module.resolvePageTemplate(undefined);
+  const isWizard = schema.display === 'wizard';
+  template = module.resolvePageTemplateForForm(undefined, isWizard);
 }
 
 // The runtime bundle.

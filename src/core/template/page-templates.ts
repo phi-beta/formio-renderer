@@ -130,11 +130,49 @@ export const SECTIONED_PAGE_TEMPLATE: PageTemplate = {
 `,
 };
 
+/**
+ * A multi-page (wizard) page template.
+ *
+ * It renders ONE page at a time and puts the navigation between the
+ * pages. The template iterates every page's fields, but only the
+ * CURRENT page's fields produce markup - the renderer decides that, so
+ * the template and the renderer can never disagree about which page is
+ * showing.
+ *
+ * The navigation buttons are rendered by the RUNTIME, not by the
+ * template, for the same reason the submit button is: a template author
+ * should not have to remember to add them, and their behaviour (page
+ * validation, focus management) is not template's business.
+ */
+export const WIZARD_PAGE_TEMPLATE: PageTemplate = {
+  id: 'wizard',
+  name: 'Multi-page',
+  description: 'One page at a time, with the form fields of the current page.',
+  source: `<article class="fx-page fx-page--wizard">
+  <header class="fx-page__header">
+    <h1 class="fx-page__title">[% title %]</h1>
+    [% IF isWizard %]
+    <p class="fx-page__progress" role="status">Step [% pageNumber %] of [% pageCount %]</p>",
+    [% END %]
+  </header>
+
+  <div class="fx-page__body">
+    [% FOREACH field IN form.inputs %]
+    <div class="fx-page__slot">
+      [% field field.key %]
+    </div>
+    [% END %]
+  </div>
+</article>
+`,
+};
+
 /** The built-in page templates. */
 export const PAGE_TEMPLATES: readonly PageTemplate[] = [
   DEFAULT_PAGE_TEMPLATE,
   NAVIGATED_PAGE_TEMPLATE,
   SECTIONED_PAGE_TEMPLATE,
+  WIZARD_PAGE_TEMPLATE,
 ];
 
 /** The id of the default page template. */
@@ -157,4 +195,23 @@ export function resolvePageTemplate(
 ): string {
   if (source && source.trim() !== '') return source;
   return getPageTemplate(fallbackId)?.source ?? DEFAULT_PAGE_TEMPLATE.source;
+}
+
+/**
+ * The page template for a form, chosen to suit its SHAPE.
+ *
+ * A form whose display is `wizard` is multi-page, so it gets the
+ * multi-page template unless the caller named one. Any other form gets
+ * the default.
+ *
+ * The choice is made here rather than in each caller so the export, the
+ * published document and the studio cannot disagree about it.
+ */
+export function resolvePageTemplateForForm(
+  source: string | undefined,
+  isWizard: boolean,
+): string {
+  if (source && source.trim() !== '') return source;
+  if (isWizard) return WIZARD_PAGE_TEMPLATE.source;
+  return DEFAULT_PAGE_TEMPLATE.source;
 }
