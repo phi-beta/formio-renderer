@@ -11,6 +11,7 @@ export * from './schema/component-types.js';
 export * from './schema/raw-schema.js';
 export * from './schema/ir.js';
 export * from './schema/parse.js';
+export * from './a11y/field-a11y.js';
 export * from './conditional/evaluate.js';
 export * from './validation/validate.js';
 export * from './layout/wizard.js';

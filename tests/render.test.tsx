@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FormRenderer } from '../src/react/FormRenderer.js';
+import { parseForm } from '../src/core/schema/parse.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -77,6 +78,42 @@ describe('<FormRenderer> — the race-registration sample', () => {
     render(<FormRenderer schema={raceRegistration} />);
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
     expect(screen.getByLabelText(/First Name/)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('uses the IR accessibility primitives for its ids', async () => {
+    // The React renderer and any template renderer must agree on the ids.
+    // This test pins that: the rendered DOM's ids are the ones the IR
+    // computes, so the two renderers cannot drift.
+    const { ir } = parseForm(raceRegistration);
+    const firstName = ir.inputs.find((node) => node.key === 'firstName')!;
+
+    render(<FormRenderer schema={raceRegistration} />);
+    const input = screen.getByLabelText(/First Name/);
+
+    // The rendered id must be the IR's id for the same node, modulo the
+    // renderer's id prefix (React's useId supplies one). The IR's id is
+    // the prefix plus the path with dots replaced by dashes.
+    const irIdSuffix = firstName.path.replace(/\./g, '-');
+    expect(input.id.endsWith(`-${irIdSuffix}`)).toBe(true);
+
+    // And the label must be bound to it, which is the whole point of
+    // computing the id in one place.
+    const label = screen.getByText(/First Name/).closest('label');
+    expect(label?.getAttribute('for')).toBe(input.id);
+  });
+
+  it('wires the error region into aria-describedby', async () => {
+    render(<FormRenderer schema={raceRegistration} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    const input = screen.getByLabelText(/First Name/);
+    const describedBy = input.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+
+    // Every id named by aria-describedby must exist in the document.
+    for (const id of describedBy!.split(/\s+/)) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
   });
 
   it('submits a valid form', async () => {

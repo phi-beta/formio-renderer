@@ -25,6 +25,7 @@ import type { FormNode } from '../core/schema/ir.js';
 import { evaluateVisibility } from '../core/conditional/evaluate.js';
 import { readValue } from '../core/schema/ir.js';
 import type { ValidationIssue } from '../core/validation/validate.js';
+import { fieldA11y } from '../core/a11y/field-a11y.js';
 
 /** Props for a single field. */
 export interface FieldProps {
@@ -40,11 +41,6 @@ export interface FieldProps {
   onBlur?: ((key: string) => void) | undefined;
   /** Whether the whole form is disabled. */
   disabled?: boolean | undefined;
-}
-
-/** Builds a DOM id from an IR path. Dots and digits are safe in an id. */
-function domId(prefix: string, path: string): string {
-  return `${prefix}-${path.replace(/\./g, '-')}`;
 }
 
 /** Renders the error list for a field. */
@@ -497,14 +493,15 @@ function DateInput({
  */
 export function Field({ node, data, errors, onChange, onBlur, disabled }: FieldProps): ReactNode {
   const reactId = useId();
-  const inputId = domId(`${reactId}-fx`, node.path);
 
   if (!evaluateVisibility(node, data).visible) return null;
 
-  const describedByParts: string[] = [];
-  if (node.description) describedByParts.push(`${inputId}-help`);
-  if (errors.length > 0) describedByParts.push(`${inputId}-error`);
-  const describedBy = describedByParts.length > 0 ? describedByParts.join(' ') : undefined;
+  // The accessibility primitives come from the IR, not from this
+  // component, so a template renderer produces the SAME ids and
+  // aria wiring. See src/core/a11y/field-a11y.ts.
+  const a11y = fieldA11y(node, { idPrefix: `${reactId}-fx`, errors });
+  const inputId = a11y.inputId;
+  const describedBy = a11y.describedBy.length > 0 ? a11y.describedBy : undefined;
 
   const raw = readValue(node, data);
   const stringValue = raw === undefined || raw === null ? '' : String(raw);
