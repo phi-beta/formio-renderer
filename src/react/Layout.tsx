@@ -167,6 +167,17 @@ function LayoutNode({
         </div>
       );
 
+    case 'nesteddata':
+      // A nesting component holds no value of its own. It contributes an
+      // object to the submission and its children live inside it, so it
+      // renders as a plain group.
+      return (
+        <div className="fx-nesteddata">
+          {node.label ? <p className="fx-nesteddata__title">{node.label}</p> : null}
+          <Layout nodes={node.components} data={data} errors={errors} onChange={onChange} onBlur={onBlur} disabled={disabled} />
+        </div>
+      );
+
     case 'button':
       // Buttons are rendered by the form surface (as the submit control),
       // not inline in the layout.

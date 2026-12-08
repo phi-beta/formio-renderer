@@ -20,17 +20,28 @@
  */
 
 import type { RawComponent, RawConditional, RawFormSchema, RawValueOption, RawValidation } from './raw-schema.js';
+import { getPath } from '../submission/path.js';
 import {
   isActionType,
   isContainerType,
   isInputType,
   isLayoutType,
+  isNestingType,
   type InputComponentType,
   type SupportedComponentType,
 } from './component-types.js';
 
 /** How a component's value participates in the submission. */
-export type NodeRole = 'input' | 'layout' | 'action';
+/**
+ * The role a node plays in the tree.
+ *
+ * - `input` holds a value in the submission.
+ * - `layout` holds no data; it only arranges its children.
+ * - `nesting` holds no value of its own but its children live inside the
+ *   object it contributes (a `nesteddata` component).
+ * - `action` triggers behaviour (a button).
+ */
+export type NodeRole = 'input' | 'layout' | 'nesting' | 'action';
 
 /** One column inside a `columns` component. */
 export interface ColumnNode {
@@ -76,6 +87,16 @@ export interface FormNode {
   type: SupportedComponentType;
   /** The data key. Absent for layout components and for unnamed inputs. */
   key?: string;
+  /**
+   * The submission path for this node's value.
+   *
+   * Usually the same as `key`, but not always. A Form.io key is a lodash
+   * path (`contact.email` addresses a nested object), and a `nesteddata`
+   * component nests its children under its own key. `key` stays what the
+   * schema said - so ids, labels and the accessibility contract are
+   * unchanged - while `path` says where the VALUE lives in the submission.
+   */
+  dataPath?: string;
   /** The display label. */
   label?: string;
   /** The role this node plays in the tree. */
@@ -205,8 +226,9 @@ export function findInputByKey(ir: FormIR, key: string): FormNode | undefined {
  * genuinely ambiguous.
  */
 export function readValue(node: FormNode, data: Readonly<Record<string, unknown>>): unknown {
-  if (!node.key) return undefined;
-  const raw = data[node.key];
+  const path = node.dataPath ?? node.key;
+  if (!path) return undefined;
+  const raw = getPath(data, path);
   if (raw === undefined) return undefined;
 
   if (node.type === 'checkbox') {
@@ -236,4 +258,4 @@ export function inputTypeOf(node: FormNode): InputComponentType | undefined {
   return node.role === 'input' ? (node.type as InputComponentType) : undefined;
 }
 
-export { isActionType, isContainerType, isInputType, isLayoutType };
+export { isActionType, isContainerType, isInputType, isLayoutType, isNestingType };

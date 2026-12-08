@@ -20,6 +20,7 @@
 import type { ValidationIssue } from '../validation/validate.js';
 import type { RenderFormOptions } from '../template/render-form.js';
 import type { SubmissionData, SubmissionTarget } from '../submission/submission.js';
+import { getPath, setPath } from '../submission/path.js';
 
 /** The shape of the configuration the page passes to the runtime. */
 export interface StandaloneConfig {
@@ -177,9 +178,9 @@ export function createStandaloneRuntime(deps: StandaloneDeps) {
         for (const element of Array.from(
           formEl.querySelectorAll<HTMLInputElement>('[data-fx-key] [name]'),
         )) {
-          const key = element.getAttribute('name');
-          if (!key) continue;
-          const value = values[key];
+          const path = element.getAttribute('name');
+          if (!path) continue;
+          const value = getPath(values, path);
           if (value === undefined) continue;
           if (element.type === 'checkbox') {
             element.checked = value === true;
@@ -214,19 +215,25 @@ export function createStandaloneRuntime(deps: StandaloneDeps) {
       };
 
       const readValue = (element: HTMLInputElement): void => {
-        const key = element.getAttribute('name');
-        if (!key) return;
+        // The control's name is the field's SUBMISSION PATH. For a flat
+        // field it is the key; for a nested one - a dotted key, or a
+        // child of a `nesteddata` group - it says where the value
+        // belongs. Writing through the path is what produces a nested
+        // submission.
+        const path = element.getAttribute('name');
+        if (!path) return;
+        let value: unknown;
         if (element.type === 'checkbox') {
-          values[key] = element.checked;
-          return;
-        }
-        if (element.type === 'radio') {
+          value = element.checked;
+        } else if (element.type === 'radio') {
           // A radio group is one field. Only the checked option
           // contributes, and it contributes its VALUE.
-          if (element.checked) values[key] = element.value;
-          return;
+          if (!element.checked) return;
+          value = element.value;
+        } else {
+          value = element.value;
         }
-        values[key] = element.value;
+        setPath(values, path, value);
       };
 
       const wire = (): void => {

@@ -110,7 +110,12 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
 
     const common = [
       `id="${escape(a11y.inputId)}"`,
-      `name="${escape(key)}"`,
+      // The control's name is the node's SUBMISSION PATH, not its key.
+      // For a flat field they are the same. For a nested one - a dotted
+      // key, or a child of a `nesteddata` group - the path says where
+      // the value belongs in the submission, and the runtime writes
+      // through it.
+      `name="${escape(node.dataPath ?? key)}"`,
       `aria-required="${required ? 'true' : 'false'}"`,
       `aria-invalid="${a11y.invalid ? 'true' : 'false'}"`,
     ];
@@ -151,7 +156,7 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
             const optionId = `${a11y.inputId}-${index}`;
             return (
               `<div class="fx-choice">` +
-              `<input type="${node.type === 'radio' ? 'radio' : 'checkbox'}" id="${escape(optionId)}" name="${escape(key)}" value="${escape(String(option.value))}"` +
+              `<input type="${node.type === 'radio' ? 'radio' : 'checkbox'}" id="${escape(optionId)}" name="${escape(node.dataPath ?? key)}" value="${escape(String(option.value))}"` +
               `${required ? ' required' : ''}` +
               `${a11y.invalid ? ' aria-invalid="true"' : ''}` +
               `>` +

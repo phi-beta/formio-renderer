@@ -26,6 +26,12 @@ export interface SubmissionEnvironment {
    * The caller supplies these because the IR knows which fields are
    * actually on the current page, and only the caller knows that.
    */
+  /**
+   * The field PATHS to collect, in document order.
+   *
+   * A path is where the value lives in the submission. For a flat field
+   * it is the key; for a nested one it is a lodash path.
+   */
   fieldKeys: readonly string[];
   /** The current values, keyed by field key. */
   values: Readonly<Record<string, string | number | boolean | null>>;

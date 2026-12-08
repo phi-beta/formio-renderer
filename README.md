@@ -34,7 +34,7 @@ The renderer, the studio and the three output paths are working. The plan is in
 | Submission contract (to a file, to a URL, or nowhere) | ✅ |
 | **Published document** — server-rendered, static, immutable | ✅ |
 | **Standalone export** — one HTML file, runs with no web server | ✅ |
-| Nested / dotted-key submission shaping | ⬜ |
+| Nested / dotted-key submission shaping | ✅ |
 | `file`, `signature`, `survey` inputs | ⬜ |
 | formiojs conformance verification | ⬜ |
 
@@ -150,7 +150,7 @@ live in the browser and submits itself — no web server involved.
 ```ts
 import { collectSubmission, serialiseSubmission } from 'formio-renderer/core';
 
-const data = collectSubmission(fieldKeys, values);
+const data = collectSubmission(fieldPaths, values);
 const json = serialiseSubmission(data, 'json');
 const csv = serialiseSubmission(data, 'csv');
 ```
@@ -159,6 +159,28 @@ A form's **submission target** is part of its definition: `none` (the data goes
 nowhere), `file` (the browser offers a download), or `url` (a POST to an
 endpoint). That choice is what makes the standalone export work without a
 server.
+
+### Nested data
+
+A Form.io component's `key` is a **path**, not a flat name — formiojs resolves
+values with lodash, so `contact.email` addresses a nested object and
+`address[city]` addresses a field inside a `nesteddata` group. The submission
+has the same shape as the schema:
+
+```jsonc
+// a form with the key `contact.email` and a `nesteddata` group `address`
+{ "contact": { "email": "jo@example.com" },
+  "address": { "city": "Ottawa" } }
+```
+
+The IR carries both the key and the path (`node.dataPath`). The **key** stays
+what the schema said, so ids, labels and the accessibility contract are
+unchanged; the **path** says where the value lives. CSV has no nesting, so it
+is flattened to dotted columns (`contact.email`) — a submission is one record,
+so it stays one header row and one data row.
+
+Paths are also checked before they are written: a key of `__proto__.x` cannot
+reach the prototype chain.
 
 ### Conditional logic
 
@@ -208,7 +230,8 @@ src/core/          no React, no DOM — runs in Node, a browser, or a worker
                    render-field.ts  a field's complete, accessible markup
                    render-form.ts   schema + template -> HTML
                    page-templates.ts the built-in page layouts
-  submission/      submission.ts    the contract: file / url / none
+  submission/      path.ts          lodash-style paths: parse, get, set, flatten
+                submission.ts    the contract: file / url / none
                    submit.ts        the browser-side execution
   publish/         publish.ts       the static published document
   export/          standalone.ts    the self-contained export

@@ -24,10 +24,12 @@
  * goes. That separation is what lets the same form be published
  * server-side and exported standalone without changing the schema.
  *
- * The payload format is always the same - a flat map of field key to
- * value - regardless of destination. The destination only decides what
- * happens to it.
+ * The payload format is always the same - the data map, shaped by the
+ * components' paths - regardless of destination. The destination only
+ * decides what happens to it.
  */
+
+import { flattenSubmission, getPath, setPath } from './path.js';
 
 /** Where a form's submitted data goes. */
 export type SubmissionTarget =
@@ -49,12 +51,24 @@ export type SubmissionTarget =
       headers?: Record<string, string>;
     };
 
-/** A field's value in a submission. */
-export type SubmissionValue = string | number | boolean | null;
+/**
+ * A value in a submission.
+ *
+ * A submission's value is a scalar at the leaves, but a nested object
+ * wherever a component path addresses one - a `nesteddata` group, or a
+ * dotted key. The shape mirrors the paths in the schema.
+ */
+export type SubmissionValue =
+  | string
+  | number
+  | boolean
+  | null
+  | SubmissionData
+  | SubmissionValue[];
 
 /** The data a form produces when submitted. */
 export interface SubmissionData {
-  /** Field key to value. Only fields with a value are present. */
+  /** Path to value. Only fields with a value are present. */
   [key: string]: SubmissionValue;
 }
 
@@ -68,10 +82,14 @@ export type SubmissionResult =
 /**
  * Collects the submission data for a form.
  *
- * The keys are the field keys from the schema, NOT the DOM names. A
+ * The paths are the field PATHS from the schema, NOT the DOM names. A
  * form.io component's `key` is its identity; `name` may be absent or
  * may differ, and nested components produce dotted paths in the DOM
  * that are an implementation detail of the renderer.
+ *
+ * The values are collected through the path, so a nested field lands in
+ * a nested object rather than under a literal dotted key. The result
+ * has the shape the schema describes.
  *
  * Values are taken from the data map the renderer already maintains,
  * keyed by the same field key. An empty string is treated as absent,
@@ -79,18 +97,18 @@ export type SubmissionResult =
  * blank and a field that was never rendered are the same thing to the
  * recipient of the data.
  *
- * @param fieldKeys - The field keys to collect, in document order.
- * @param values - The current values, keyed by field key.
+ * @param fieldPaths - The field paths to collect, in document order.
+ * @param values - The current values, keyed by field path.
  */
 export function collectSubmission(
-  fieldKeys: readonly string[],
-  values: Readonly<Record<string, SubmissionValue>>,
+  fieldPaths: readonly string[],
+  values: Readonly<Record<string, unknown>>,
 ): SubmissionData {
   const data: SubmissionData = {};
-  for (const key of fieldKeys) {
-    const value = values[key];
+  for (const path of fieldPaths) {
+    const value = getPath(values, path);
     if (value === undefined || value === null || value === '') continue;
-    data[key] = value;
+    setPath(data, path, value as SubmissionValue);
   }
   return data;
 }
@@ -123,9 +141,13 @@ export function serialiseSubmission(
     return `"${value.replace(/"/g, '""')}"`;
   };
 
-  const keys = Object.keys(data);
+  // CSV has no nesting, so the nested shape is FLATTENED to dotted
+  // paths - `address.city` - rather than to JSON. A CSV row is one
+  // record, so a nested object contributes one column per leaf.
+  const flat = flattenSubmission(data);
+  const keys = Object.keys(flat);
   const header = keys.map(escape).join(',');
-  const row = keys.map((key) => escape(String(data[key]))).join(',');
+  const row = keys.map((key) => escape(String(flat[key]))).join(',');
   return `${header}\n${row}`;
 }
 

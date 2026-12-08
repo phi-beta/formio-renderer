@@ -61,16 +61,37 @@ export const INPUT_COMPONENT_TYPES = [
   'file',
 ] as const;
 
+/**
+ * Component types that NEST their children's values.
+ *
+ * A `nesteddata` component holds an object in the submission, and its
+ * children live inside it:
+ *
+ *   { "type": "nesteddata", "key": "address",
+ *     "components": [ { "type": "textfield", "key": "city" } ] }
+ *
+ * produces `{ address: { city: ... } }`.
+ *
+ * This is formiojs's `NestedDataComponent`
+ * (`formiojs/src/components/_classes/nesteddata/`). Its children are
+ * addressed as `address[city]`, which lodash resolves to the nested
+ * object - the evidence is formiojs's own unit test, which asserts
+ * `input[name="data[firstName]"]`.
+ */
+export const NESTING_COMPONENT_TYPES = ['nesteddata'] as const;
+
 /** Every component type this renderer recognises. */
 export const SUPPORTED_COMPONENT_TYPES = [
   ...LAYOUT_COMPONENT_TYPES,
   ...ACTION_COMPONENT_TYPES,
   ...INPUT_COMPONENT_TYPES,
+  ...NESTING_COMPONENT_TYPES,
 ] as const;
 
 export type LayoutComponentType = (typeof LAYOUT_COMPONENT_TYPES)[number];
 export type ActionComponentType = (typeof ACTION_COMPONENT_TYPES)[number];
 export type InputComponentType = (typeof INPUT_COMPONENT_TYPES)[number];
+export type NestingComponentType = (typeof NESTING_COMPONENT_TYPES)[number];
 export type SupportedComponentType = (typeof SUPPORTED_COMPONENT_TYPES)[number];
 
 /**
@@ -87,6 +108,7 @@ export const CONTAINER_COMPONENT_TYPES = [
   'tabs',
   'well',
   'container',
+  ...NESTING_COMPONENT_TYPES,
 ] as const;
 
 export type ContainerComponentType = (typeof CONTAINER_COMPONENT_TYPES)[number];
@@ -99,6 +121,16 @@ export function isContainerType(type: string): type is ContainerComponentType {
 /** True when the type holds no data (layout wrapper). */
 export function isLayoutType(type: string): type is LayoutComponentType {
   return (LAYOUT_COMPONENT_TYPES as readonly string[]).includes(type);
+}
+
+/**
+ * True when the type NESTS its children's values.
+ *
+ * A nesting component holds no value of its own - it contributes a
+ * container object to the submission and its children live inside it.
+ */
+export function isNestingType(type: string): type is NestingComponentType {
+  return (NESTING_COMPONENT_TYPES as readonly string[]).includes(type);
 }
 
 /** True when the type is an action (button). */

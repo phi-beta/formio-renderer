@@ -518,7 +518,12 @@ export function Field({ node, data, errors, onChange, onBlur, disabled }: FieldP
   const stringValue = raw === undefined || raw === null ? '' : String(raw);
 
   const change = (value: unknown): void => {
-    if (node.key) onChange(node.key, value);
+    // The value is written at the node's SUBMISSION PATH, not at its
+    // key. For a flat field they are the same; for a nested one - a
+    // dotted key, or a child of a `nesteddata` group - the path says
+    // where the value belongs in the submission.
+    const path = node.dataPath ?? node.key;
+    if (path) onChange(path, value);
   };
 
   const blur = onBlur ? () => onBlur(node.key ?? '') : undefined;

@@ -31,7 +31,13 @@ import {
   type RawComponent,
   type RawFormSchema,
 } from './raw-schema.js';
-import { isContainerType, isLayoutType, isSupportedType, type SupportedComponentType } from './component-types.js';
+import {
+  isContainerType,
+  isLayoutType,
+  isNestingType,
+  isSupportedType,
+  type SupportedComponentType,
+} from './component-types.js';
 import { collectInputs, collectNodes, type ColumnNode, type FormIR, type FormNode, type ParseIssue, type ParseResult, type TabNode, type TableRowNode } from './ir.js';
 
 /** The context threaded through a parse walk. */
@@ -47,7 +53,12 @@ function segment(parentPath: string, kind: string, index: number): string {
 }
 
 /** Normalises a raw component into an IR node. Returns undefined if unsupported. */
-function parseNode(raw: RawComponent, path: string, ctx: ParseContext): FormNode | undefined {
+function parseNode(
+  raw: RawComponent,
+  path: string,
+  ctx: ParseContext,
+  parentDataPath = '',
+): FormNode | undefined {
   const rawType = readString(raw, 'type');
   if (!rawType) {
     ctx.issues.push({
@@ -97,6 +108,21 @@ function parseNode(raw: RawComponent, path: string, ctx: ParseContext): FormNode
   if (key !== undefined) {
     node.key = key;
   }
+
+  // The submission path for this node's value. A Form.io key is a lodash
+  // path, so `contact.email` addresses a nested object; a `nesteddata`
+  // component's children nest under the parent's own key.
+  //
+  // `flattenAs` overrides the key a nested group contributes, per
+  // formiojs/src/components/_classes/nested/NestedComponent.js:269
+  // (`component.component.flattenAs || component.key`).
+  const flattenAs = readString(raw, 'flattenAs');
+  const ownDataPath = isNestingType(type)
+    ? (flattenAs ?? key)
+    : key;
+  if (ownDataPath !== undefined && ownDataPath !== '') {
+    node.dataPath = parentDataPath === '' ? ownDataPath : `${parentDataPath}[${ownDataPath}]`;
+  }
   if (label !== undefined) {
     node.label = label;
   }
@@ -117,8 +143,9 @@ function parseNode(raw: RawComponent, path: string, ctx: ParseContext): FormNode
     node.tooltip = tooltip;
   }
 
-  // Role. Layout wrappers hold no data; buttons trigger behaviour; everything
-  // else is an input that writes a value into the submission.
+  // Role. Layout wrappers hold no data; buttons trigger behaviour; a
+  // nesting component holds no value of its own but nests its children's;
+  // everything else is an input that writes a value into the submission.
   if (type === 'button') {
     node.role = 'action';
     const action = readString(raw, 'action');
@@ -127,6 +154,8 @@ function parseNode(raw: RawComponent, path: string, ctx: ParseContext): FormNode
     }
   } else if (isLayoutType(type)) {
     node.role = 'layout';
+  } else if (isNestingType(type)) {
+    node.role = 'nesting';
   } else {
     node.role = 'input';
   }
@@ -149,20 +178,31 @@ function parseNode(raw: RawComponent, path: string, ctx: ParseContext): FormNode
 
   // Children.
   if (type === 'columns') {
-    node.columns = parseColumns(raw, path, ctx);
+    node.columns = parseColumns(raw, path, ctx, parentDataPath);
   } else if (type === 'tabs') {
-    node.tabs = parseTabs(raw, path, ctx);
+    node.tabs = parseTabs(raw, path, ctx, parentDataPath);
   } else if (type === 'table') {
-    node.rows = parseRows(raw, path, ctx);
+    node.rows = parseRows(raw, path, ctx, parentDataPath);
   } else if (isContainerType(type)) {
-    node.components = parseChildren(raw, path, 'components', ctx);
+    // A nesting component's children live INSIDE its object, so they
+    // inherit its data path. Every other container is transparent to the
+    // data - a panel's children are siblings in the submission, not
+    // members of the panel.
+    const childDataPath = isNestingType(type) ? (node.dataPath ?? '') : parentDataPath;
+    node.components = parseChildren(raw, path, 'components', ctx, childDataPath);
   }
 
   return node;
 }
 
 /** Parses the `components` array of a container. */
-function parseChildren(raw: RawComponent, path: string, kind: string, ctx: ParseContext): FormNode[] {
+function parseChildren(
+  raw: RawComponent,
+  path: string,
+  kind: string,
+  ctx: ParseContext,
+  parentDataPath = '',
+): FormNode[] {
   const children: FormNode[] = [];
   const list = readArray(raw, kind);
   list.forEach((child, index) => {
@@ -175,14 +215,24 @@ function parseChildren(raw: RawComponent, path: string, kind: string, ctx: Parse
       });
       return;
     }
-    const parsed = parseNode(child as RawComponent, segment(path, kind, index), ctx);
+    const parsed = parseNode(
+      child as RawComponent,
+      segment(path, kind, index),
+      ctx,
+      parentDataPath,
+    );
     if (parsed) children.push(parsed);
   });
   return children;
 }
 
 /** Parses a `columns` component's column array. */
-function parseColumns(raw: RawComponent, path: string, ctx: ParseContext): ColumnNode[] {
+function parseColumns(
+  raw: RawComponent,
+  path: string,
+  ctx: ParseContext,
+  parentDataPath = '',
+): ColumnNode[] {
   const columns: ColumnNode[] = [];
   const list = readArray(raw, 'columns');
   list.forEach((entry, index) => {
@@ -214,14 +264,19 @@ function parseColumns(raw: RawComponent, path: string, ctx: ParseContext): Colum
       width: Math.min(12, Math.max(1, width)),
       offset: Math.min(11, Math.max(0, offset)),
       size: readString(columnRaw, 'size') ?? 'md',
-      components: parseChildren(columnRaw, columnPath, 'components', ctx),
+      components: parseChildren(columnRaw, columnPath, 'components', ctx, parentDataPath),
     });
   });
   return columns;
 }
 
 /** Parses a `tabs` component's tab array. */
-function parseTabs(raw: RawComponent, path: string, ctx: ParseContext): TabNode[] {
+function parseTabs(
+  raw: RawComponent,
+  path: string,
+  ctx: ParseContext,
+  parentDataPath = '',
+): TabNode[] {
   const tabs: TabNode[] = [];
   const list = readArray(raw, 'tabs');
   list.forEach((entry, index) => {
@@ -240,14 +295,19 @@ function parseTabs(raw: RawComponent, path: string, ctx: ParseContext): TabNode[
       path: tabPath,
       label: readString(tabRaw, 'label') ?? `Tab ${index + 1}`,
       key: readString(tabRaw, 'key') ?? `tab${index}`,
-      components: parseChildren(tabRaw, tabPath, 'components', ctx),
+      components: parseChildren(tabRaw, tabPath, 'components', ctx, parentDataPath),
     });
   });
   return tabs;
 }
 
 /** Parses a `table` component's row array. */
-function parseRows(raw: RawComponent, path: string, ctx: ParseContext): TableRowNode[] {
+function parseRows(
+  raw: RawComponent,
+  path: string,
+  ctx: ParseContext,
+  parentDataPath = '',
+): TableRowNode[] {
   const rows: TableRowNode[] = [];
   const list = readArray(raw, 'rows');
   list.forEach((entry, index) => {
@@ -262,7 +322,10 @@ function parseRows(raw: RawComponent, path: string, ctx: ParseContext): TableRow
     }
     const rowRaw = entry as RawComponent;
     const rowPath = segment(path, 'rows', index);
-    rows.push({ path: rowPath, components: parseChildren(rowRaw, rowPath, 'components', ctx) });
+    rows.push({
+      path: rowPath,
+      components: parseChildren(rowRaw, rowPath, 'components', ctx, parentDataPath),
+    });
   });
   return rows;
 }

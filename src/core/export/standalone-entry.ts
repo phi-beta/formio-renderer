@@ -18,20 +18,22 @@ import {
   collectSubmission,
   serialiseSubmission,
   submissionFilename,
-  type SubmissionValue,
 } from '../submission/submission.js';
 import { createStandaloneRuntime } from './runtime.js';
 import { STANDALONE_RUNTIME_GLOBAL } from './standalone.js';
 
 /**
- * The field keys, in document order.
+ * The field PATHS, in document order.
+ *
+ * A path is where the field's value lives in the submission. For a flat
+ * field it is the key; for a nested one it is a lodash path.
  *
  * @param ir - The form's IR.
  */
-function fieldKeys(ir: FormIR): string[] {
+function fieldPaths(ir: FormIR): string[] {
   return collectInputs(ir.inputs)
-    .map((node) => node.key)
-    .filter((key): key is string => Boolean(key));
+    .map((node) => node.dataPath ?? node.key)
+    .filter((path): path is string => Boolean(path));
 }
 
 /**
@@ -60,10 +62,10 @@ export function buildRuntime() {
       // types. A value that is not a primitive is dropped here -
       // there is no meaningful serialisation of an object in a
       // submission payload.
-      collectSubmission(keys, values as Record<string, SubmissionValue>),
+      collectSubmission(keys, values as Record<string, unknown>),
     serialise: serialiseSubmission,
     filename: submissionFilename,
-    fieldKeys: (ir) => fieldKeys(ir as FormIR),
+    fieldKeys: (ir) => fieldPaths(ir as FormIR),
   });
 }
 

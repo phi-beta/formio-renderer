@@ -89,9 +89,13 @@ describe('the README', () => {
 
   it('shows the submission example, and it works', () => {
     const { ir } = parseForm(SCHEMA);
-    const keys = ir.inputs.map((n) => n.key).filter((k): k is string => Boolean(k));
+    // The README says `collectSubmission(fieldPaths, values)` — a PATH,
+    // not a key. For a flat field they are the same.
+    const fieldPaths = ir.inputs
+      .map((n) => n.dataPath ?? n.key)
+      .filter((k): k is string => Boolean(k));
 
-    const data = collectSubmission(keys, {
+    const data = collectSubmission(fieldPaths, {
       firstName: 'Ada',
       emailAddress: 'ada@example.com',
     });
@@ -101,6 +105,40 @@ describe('the README', () => {
       emailAddress: 'ada@example.com',
     });
     expect(serialiseSubmission(data, 'csv')).toContain('firstName');
+  });
+
+  it('shows the nested-data example, and it works', () => {
+    const { ir } = parseForm({
+      type: 'form',
+      display: 'form',
+      components: [
+        { type: 'textfield', key: 'contact.email', label: 'Email', input: true },
+        {
+          type: 'nesteddata',
+          key: 'address',
+          input: true,
+          components: [{ type: 'textfield', key: 'city', label: 'City', input: true }],
+        },
+      ],
+    });
+    const fieldPaths = ir.inputs
+      .map((n) => n.dataPath ?? n.key)
+      .filter((k): k is string => Boolean(k));
+
+    const data = collectSubmission(fieldPaths, {
+      contact: { email: 'jo@example.com' },
+      address: { city: 'Ottawa' },
+    });
+
+    // The README says the submission has the same shape as the schema.
+    expect(JSON.parse(serialiseSubmission(data, 'json'))).toEqual({
+      contact: { email: 'jo@example.com' },
+      address: { city: 'Ottawa' },
+    });
+    // And that CSV is flattened to dotted columns.
+    expect(serialiseSubmission(data, 'csv')).toBe(
+      'contact.email,address.city\njo@example.com,Ottawa',
+    );
   });
 
   it('shows the publish example, and it produces a document', () => {

@@ -15,6 +15,7 @@ import { parseForm } from '../core/schema/parse.js';
 import type { FormIR, ParseIssue } from '../core/schema/ir.js';
 import { validateSubmission, validatePaths, type ValidationIssue } from '../core/validation/validate.js';
 import { buildWizard, buildBreadcrumb, canAdvance, canGoBack, type BreadcrumbEntry } from '../core/layout/wizard.js';
+import { pathToKey, setPath } from '../core/submission/path.js';
 
 /** The value of the hook. */
 export interface UseFormStateOptions {
@@ -93,14 +94,25 @@ export function useFormState(options: UseFormStateOptions): FormState {
   );
 
   const setValue = useCallback(
-    (key: string, value: unknown) => {
-      setData((previous) => ({ ...previous, [key]: value }));
+    (path: string, value: unknown) => {
+      // The path may be nested (`contact.email`, or `address[city]`), so
+      // the value is written through the path rather than assigned to a
+      // literal key.
+      setData((previous) => {
+        const next = { ...previous };
+        setPath(next, path, value);
+        return next;
+      });
       // Re-validate the changed field so the error clears as soon as the
       // user fixes it — but only if errors are already visible.
       if (touched.current) {
         setErrors((previous) => {
           const next = { ...previous };
-          delete next[key];
+          // Errors are keyed by the field's KEY, not its path: the key is
+          // the field's identity, and it is what the error message and
+          // the `aria-describedby` wiring refer to.
+          const errorKey = pathToKey(path);
+          delete next[errorKey];
           return next;
         });
       }

@@ -1,0 +1,40 @@
+{
+  "title": "Contact Details",
+  "name": "contactDetails",
+  "type": "form",
+  "display": "form",
+  "components": [
+    {
+      "type": "textfield",
+      "key": "fullName",
+      "label": "Full Name",
+      "input": true
+    },
+    {
+      "type": "textfield",
+      "key": "contact.email",
+      "label": "Email",
+      "input": true
+    },
+    {
+      "type": "nesteddata",
+      "key": "address",
+      "label": "Address",
+      "input": true,
+      "components": [
+        {
+          "type": "textfield",
+          "key": "city",
+          "label": "City",
+          "input": true
+        },
+        {
+          "type": "textfield",
+          "key": "postalCode",
+          "label": "Postal Code",
+          "input": true
+        }
+      ]
+    }
+  ]
+}

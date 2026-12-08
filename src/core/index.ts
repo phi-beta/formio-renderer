@@ -19,6 +19,7 @@ export * from './template/engine.js';
 export * from './template/render-field.js';
 export * from './template/render-form.js';
 export * from './template/page-templates.js';
+export * from './submission/path.js';
 export * from './submission/submission.js';
 export * from './submission/submit.js';
 export * from './export/standalone.js';
