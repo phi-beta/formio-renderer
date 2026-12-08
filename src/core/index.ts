@@ -21,6 +21,7 @@ export * from './template/render-form.js';
 export * from './template/page-templates.js';
 export * from './submission/submission.js';
 export * from './submission/submit.js';
+export * from './export/standalone.js';
 export * from './theme/theme.js';
 export * from './theme/templates.js';
 export * from './registry/registry.js';

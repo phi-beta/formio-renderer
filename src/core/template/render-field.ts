@@ -188,10 +188,31 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
     }
 
     if (fieldErrors.length > 0) {
+      // The error messages are NOT a list.
+      //
+      // A list of errors looks like it should be a <ul> of <li>s, but
+      // the three axe-core rules then form a cycle:
+      //
+      //   - a <li> needs a list parent, so the <ul> must keep its
+      //     `list` role;
+      //   - `role="alert"` on the <ul> would OVERRIDE that implicit
+      //     role and orphan the items;
+      //   - putting `role="alert"` on each <li> instead makes
+      //     `role="list"` mandatory on the parent, which then
+      //     demands `listitem` children that are not there.
+      //
+      // The messages are a set of paragraphs, not an ordered list -
+      // there is nothing for a screen reader to count. So the region
+      // is a plain container with `role="alert"` and each message is
+      // its own <p>. The alert is announced, the association with the
+      // control is via `aria-describedby`, and no list semantics are
+      // claimed.
       const items = fieldErrors
-        .map((issue) => `<li class="fx-error">${escape(issue.message)}</li>`)
+        .map((issue) => `<p class="fx-error">${escape(issue.message)}</p>`)
         .join('');
-      parts.push(`<ul class="fx-errors" id="${escape(a11y.errorId)}" role="alert">${items}</ul>`);
+      parts.push(
+        `<div class="fx-errors" id="${escape(a11y.errorId)}" role="alert">${items}</div>`,
+      );
     }
 
     parts.push('</div>');

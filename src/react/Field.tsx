@@ -47,13 +47,24 @@ export interface FieldProps {
 function ErrorList({ inputId, errors }: { inputId: string; errors: ValidationIssue[] }): ReactNode {
   if (errors.length === 0) return null;
   return (
-    <ul className="fx-errors" id={`${inputId}-error`} role="alert">
+    // The error messages are NOT a list. A <ul> of <li>s looks right,
+    // but the three axe-core rules then form a cycle: a <li> needs a
+    // list parent, `role="alert"` on the <ul> overrides the implicit
+    // `list` role and orphans the items, and moving the alert role to
+    // the <li>s makes `role="list"` mandatory on the parent - which
+    // then demands `listitem` children that are not there.
+    //
+    // The messages are a set of paragraphs, not an ordered list, so
+    // the region is a plain container with `role="alert"` and each
+    // message is its own <p>. The control is associated via
+    // `aria-describedby`, and no list semantics are claimed.
+    <div className="fx-errors" id={`${inputId}-error`} role="alert">
       {errors.map((issue) => (
-        <li key={issue.code} className="fx-error">
+        <p key={issue.code} className="fx-error">
           {issue.message}
-        </li>
+        </p>
       ))}
-    </ul>
+    </div>
   );
 }
 
