@@ -826,3 +826,102 @@
   border-radius: 6px;
   overflow-x: auto;
 }
+
+/* --- Page template editor ------------------------------------------- */
+
+.fx-page-template {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #d8dde4;
+}
+
+.fx-page-template__title {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #55606d;
+}
+
+.fx-page-template__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fx-page-template__choice {
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  font-family: inherit;
+  color: #35404d;
+  background: #ffffff;
+  border: 1px solid #c6cdd6;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.fx-page-template__choice:hover {
+  border-color: #8b96a5;
+}
+
+.fx-page-template__choice--active {
+  background: #1c3057;
+  border-color: #1c3057;
+  color: #ffffff;
+}
+
+.fx-page-template__editor {
+  margin-top: 12px;
+}
+
+.fx-textarea--code {
+  font-family: 'Fira Code', ui-monospace, monospace;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.fx-hint {
+  margin: 6px 0 0;
+  font-size: 0.75rem;
+  color: #55606d;
+}
+
+.fx-page-template__warnings {
+  margin-top: 12px;
+  padding: 10px 12px;
+  font-size: 0.78rem;
+  background: #fff8e6;
+  border: 1px solid #e8cf88;
+  border-radius: 6px;
+}
+
+.fx-page-template__warnings-title {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.fx-page-template__warnings ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.fx-page-template__preview {
+  margin-top: 16px;
+}
+
+.fx-page-template__preview-title {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #55606d;
+}
+
+.fx-page-template__preview-frame {
+  display: block;
+  width: 100%;
+  min-height: 220px;
+  background: #ffffff;
+  border: 1px solid #c6cdd6;
+  border-radius: 6px;
+}

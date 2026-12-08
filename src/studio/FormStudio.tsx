@@ -27,6 +27,7 @@ import { SchemaEditor } from './SchemaEditor.js';
 import { FreeformEditor } from './FreeformEditor.js';
 import { GeneratePanel } from './GeneratePanel.js';
 import { TemplatePicker } from './TemplatePicker.js';
+import { PageTemplateEditor } from './PageTemplateEditor.js';
 import { PreviewPane } from './PreviewPane.js';
 import type { FormDefinition } from '../core/registry/registry.js';
 import type { FormStore } from '../core/registry/store.js';
@@ -222,13 +223,29 @@ export function FormStudio({
             </div>
 
             {selected ? (
-              <TemplatePicker
-                form={selected}
-                templates={templates}
-                onChange={(templateId) => {
-                  void registry.update(selected.id, { templateId });
-                }}
-              />
+              <>
+                <TemplatePicker
+                  form={selected}
+                  templates={templates}
+                  onChange={(templateId) => {
+                    void registry.update(selected.id, { templateId });
+                  }}
+                />
+
+                {/*
+                  The page template is a DIFFERENT thing from the visual
+                  template: it lays out the page around the form rather
+                  than choosing the design tokens. It lives in the
+                  studio's aside because it is authoring chrome - a
+                  published form carries neither.
+                */}
+                <PageTemplateEditor
+                  form={selected}
+                  onChange={(pageTemplate) => {
+                    void registry.update(selected.id, { pageTemplate });
+                  }}
+                />
+              </>
             ) : null}
 
             <div id="fx-studio-preview" hidden={!previewOpen}>

@@ -31,6 +31,17 @@ export interface FormDefinition {
   schema: unknown;
   /** The template id used to render this form. */
   templateId: string;
+  /**
+   * The page template that lays the form out.
+   *
+   * This is a DIFFERENT thing from `templateId`. `templateId` selects
+   * the visual theme (the resolved design tokens); the page template
+   * selects the LAYOUT - the page around the form, the navigation,
+   * where each field sits.
+   *
+   * `undefined` means "use the library's default page template".
+   */
+  pageTemplate?: string | undefined;
   /** Free-form tags, for filtering. */
   tags: string[];
   /** ISO-8601 creation timestamp. */
@@ -59,6 +70,8 @@ export interface CreateFormOptions {
   description?: string | undefined;
   /** The template id. Defaults to the library default. */
   templateId?: string | undefined;
+  /** The page template source. Defaults to the library default. */
+  pageTemplate?: string | undefined;
   /** Free-form tags. */
   tags?: string[] | undefined;
   /** The form's id. Generated when omitted. */
@@ -108,6 +121,7 @@ export function createForm(options: CreateFormOptions, existingIds: readonly str
     description: options.description ?? '',
     schema: options.schema,
     templateId: options.templateId ?? 'noetroniq-light',
+    pageTemplate: options.pageTemplate,
     tags: options.tags ?? [],
     createdAt: now,
     updatedAt: now,

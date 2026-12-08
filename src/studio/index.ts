@@ -14,3 +14,4 @@ export { GeneratePanel, type GeneratePanelProps } from './GeneratePanel.js';
 export { TemplatePicker, type TemplatePickerProps, TemplateSwatch } from './TemplatePicker.js';
 export { PreviewPane, type PreviewPaneProps } from './PreviewPane.js';
 export { useRegistry, type UseRegistryOptions, type UseRegistryValue } from './useRegistry.js';
+export { PageTemplateEditor, type PageTemplateEditorProps } from './PageTemplateEditor.js';
