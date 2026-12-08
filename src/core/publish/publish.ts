@@ -30,6 +30,18 @@ import { THEME_VARIABLES } from '../theme/theme.js';
 import type { ValidationIssue } from '../validation/validate.js';
 import type { ThemeTokens } from '../theme/theme.js';
 
+/**
+ * The submit button of a published document.
+ *
+ * The standalone export's RUNTIME owns its submit button, because the
+ * runtime is what collects the submission. A published document has no
+ * runtime - the browser POSTs the form - so the publish layer owns the
+ * button instead.
+ */
+function submitButton(label: string): string {
+  return `<button class="fx-button" type="submit" data-submit>${escapeForHtml(label)}</button>`;
+}
+
 /** The options for rendering a published document. */
 export interface PublishOptions {
   /** The Form.io JSON schema. */
@@ -48,6 +60,30 @@ export interface PublishOptions {
   lang?: string | undefined;
   /** The id prefix for the form's element ids. */
   idPrefix?: string | undefined;
+  /**
+   * The URL the form POSTs to.
+   *
+   * A published document is static, so it has no runtime to collect
+   * the submission in JavaScript. Giving it an `action` turns it into
+   * an ordinary HTML form: the browser's own validation runs, and the
+   * browser POSTs the fields to the URL. That works on any static
+   * host with no JavaScript at all.
+   *
+   * With no action the document is a VIEW - the fields are there, and
+   * there is nowhere to send them.
+   */
+  action?: string | undefined;
+  /** The HTTP method the form uses. Defaults to `post`. */
+  method?: 'post' | 'get' | undefined;
+  /**
+   * The label on the submit button.
+   *
+   * The button only appears when the document has an `action` - a
+   * button that goes nowhere is worse than no button. The label is
+   * overridable because "Submit" is the default in English but not in
+   * every language.
+   */
+  submitLabel?: string | undefined;
   /** Extra values the template can read. */
   globals?: Readonly<Record<string, unknown>> | undefined;
 }
@@ -88,22 +124,70 @@ export function publishDocument(options: PublishOptions): PublishResult {
   const pageCount = isWizardSchema(schema) ? countPages(schema) : 1;
   const sections: string[] = [];
   let valid = true;
+  // Whether this document is a SERVER-SIDE ROUND TRIP.
+  //
+  // A published document is served before anyone has filled it in, and
+  // a document that greets the visitor with "First Name is required"
+  // before they have typed anything reads as broken rather than
+  // ready. So the errors are only rendered when there is submitted
+  // data to validate - that is, when the server has already received
+  // a submission and is re-rendering the form with what it got.
+  //
+  // The browser's own `required` attribute stops an entirely empty
+  // form from being submitted at all, so a submission always carries
+  // at least one value and this test is never wrong in practice.
+  const hasSubmission = Object.keys(options.data ?? {}).length > 0;
+
   for (let index = 0; index < pageCount; index += 1) {
-    const rendered = renderFormWithValidation({
-      schema,
-      template,
-      data: options.data ?? {},
-      errors: options.errors ?? {},
-      idPrefix: options.idPrefix ?? 'fx',
-      globals: options.globals ?? {},
-      page: index,
-    });
-    if (!rendered.valid) valid = false;
+    const rendered = hasSubmission
+      ? renderFormWithValidation({
+          schema,
+          template,
+          data: options.data ?? {},
+          errors: options.errors ?? {},
+          idPrefix: options.idPrefix ?? 'fx',
+          globals: options.globals ?? {},
+          page: index,
+        })
+      : renderForm({
+          schema,
+          template,
+          data: options.data ?? {},
+          idPrefix: options.idPrefix ?? 'fx',
+          globals: options.globals ?? {},
+          page: index,
+        });
+    // A document with no submission has nothing to be invalid about.
+    // A document with a submission is valid only if that submission
+    // passed validation.
+    if (hasSubmission && (!('valid' in rendered) || !rendered.valid)) {
+      valid = false;
+    }
     const heading = pageCount > 1 ? `<h2 class="fx-page__subtitle">${escapeForHtml(pageTitle(schema, index))}</h2>` : '';
     sections.push(
       `<section class="fx-page__section" data-page="${index}">${heading}${rendered.html}</section>`,
     );
   }
+
+  // The form element.
+  //
+  // With an `action` the document is an ordinary HTML form: the
+  // browser's own validation runs and the browser POSTs the fields.
+  // That is the whole point of a published document - it works on any
+  // static host, with no JavaScript at all.
+  //
+  // Without one the document is a VIEW. The fields are there, and
+  // there is nowhere to send them, so no submit button is rendered
+  // either - a button that goes nowhere is worse than no button.
+  const action = options.action;
+  const method = options.method ?? 'post';
+  const formAttrs = action
+    ? ` method="${escapeForHtml(method)}" action="${escapeForHtml(action)}"`
+    : '';
+  const body = sections.join('\n');
+  const content = action
+    ? `<form class="fx-page__form"${formAttrs}>\n${body}\n${submitButton(options.submitLabel ?? 'Submit')}\n</form>`
+    : body;
 
   const html = `<!doctype html>
 <html lang="${escapeForHtml(lang)}">
@@ -119,7 +203,7 @@ ${DOCUMENT_CSS}
   </head>
   <body>
     <main class="fx-standalone">
-${sections.join('\n')}
+${content}
     </main>
   </body>
 </html>
@@ -274,22 +358,29 @@ export function renderPublishedForm(options: PublishOptions): {
   html: string;
   valid: boolean;
 } {
-  const rendered = options.errors
-    ? renderFormWithValidation({
-        schema: options.schema,
-        template: resolvePageTemplate(options.template),
-        data: options.data ?? {},
-        errors: options.errors,
-        idPrefix: options.idPrefix ?? 'fx',
-        globals: options.globals ?? {},
-      })
-    : renderForm({
-        schema: options.schema,
-        template: resolvePageTemplate(options.template),
-        data: options.data ?? {},
-        idPrefix: options.idPrefix ?? 'fx',
-        globals: options.globals ?? {},
-      });
+  // The errors are only rendered on a server-side round trip - that
+  // is, when there is submitted data. A form served for the first
+  // time greets the visitor with its fields, not with complaints
+  // about them.
+  const hasSubmission = Object.keys(options.data ?? {}).length > 0;
+
+  const rendered =
+    hasSubmission && options.errors
+      ? renderFormWithValidation({
+          schema: options.schema,
+          template: resolvePageTemplate(options.template),
+          data: options.data ?? {},
+          errors: options.errors,
+          idPrefix: options.idPrefix ?? 'fx',
+          globals: options.globals ?? {},
+        })
+      : renderForm({
+          schema: options.schema,
+          template: resolvePageTemplate(options.template),
+          data: options.data ?? {},
+          idPrefix: options.idPrefix ?? 'fx',
+          globals: options.globals ?? {},
+        });
 
   return {
     html: rendered.html,

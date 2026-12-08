@@ -44,8 +44,15 @@ def _serve(directory):
 
 def main(argv):
     if len(argv) < 2:
-        print("Usage: python scripts/publish-check.py <published.html>")
+        print(
+            "Usage: python scripts/publish-check.py <published.html> [--round-trip]"
+        )
         return 2
+
+    # A round trip is a document the server re-rendered AFTER receiving
+    # a submission. It carries the errors; a freshly served document
+    # does not.
+    round_trip = "--round-trip" in argv
 
     target = Path(argv[1]).resolve()
     if not target.exists():
@@ -103,12 +110,27 @@ def main(argv):
         )
         check(not dangling, "every control is labelled by its id", f"dangling: {dangling}")
 
-        # A static document has no submit button - the server handles
-        # the submission.
-        check(
-            page.locator("[data-submit]").count() == 0,
-            "the static document has no submit button",
-        )
+        # A published document has ONE of two shapes.
+        #
+        # A VIEW - no action. The fields are there and there is nowhere
+        # to send them, so there is no form and no submit button.
+        #
+        # A POSTABLE form - an action. It is an ordinary HTML form, so
+        # it has a submit button, and the browser's own validation runs.
+        has_form = page.locator("form").count() == 1
+        has_submit = page.locator("[data-submit]").count() == 1
+
+        if has_form:
+            check(has_submit, "the postable document has a submit button")
+            method = page.evaluate("() => document.querySelector('form').getAttribute('method')")
+            action = page.evaluate("() => document.querySelector('form').getAttribute('action')")
+            check(method == "post", "the form posts", f"method={method}")
+            check(bool(action), "the form has an action", f"action={action}")
+        else:
+            check(
+                not has_submit,
+                "the view has no submit button - there is nowhere to send it",
+            )
 
         # The theme's variables must be present.
         vars_present = page.evaluate(
@@ -127,14 +149,23 @@ def main(argv):
             f"vars: {vars_present}",
         )
 
-        # The errors from the server-side round trip must be visible.
+        # The errors from the server-side round trip must be visible -
+        # but only on a round trip. A document served for the first time
+        # greets the visitor with its fields, not with complaints about
+        # them.
         alerts = page.locator("[role=alert]")
-        check(alerts.count() > 0, "the server's errors are shown", f"alerts={alerts.count()}")
-
         invalid = page.evaluate(
             """() => document.querySelectorAll('[aria-invalid="true"]').length"""
         )
-        check(invalid > 0, "the invalid field is marked", f"aria-invalid count={invalid}")
+        if round_trip:
+            check(alerts.count() > 0, "the server's errors are shown", f"alerts={alerts.count()}")
+            check(invalid > 0, "the invalid field is marked", f"aria-invalid count={invalid}")
+        else:
+            check(
+                alerts.count() == 0,
+                "a freshly served document shows no errors",
+                f"alerts={alerts.count()}",
+            )
 
         check(not console_errors, "no console errors", f"{console_errors[:3]}")
 

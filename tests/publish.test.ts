@@ -17,6 +17,34 @@ import { resolve } from 'node:path';
 import { publishDocument, renderPublishedForm } from '../src/core/publish/publish.js';
 import { BUILT_IN_TEMPLATES } from '../src/core/theme/templates.js';
 
+const NESTED = {
+  title: 'Contact',
+  type: 'form',
+  display: 'form',
+  components: [
+    {
+      type: 'textfield',
+      key: 'contact.email',
+      label: 'Email',
+      input: true,
+    },
+  ],
+};
+
+const CHECKBOX = {
+  title: 'Terms',
+  type: 'form',
+  display: 'form',
+  components: [
+    {
+      type: 'checkbox',
+      key: 'acceptTerms',
+      label: 'Accept the terms',
+      input: true,
+    },
+  ],
+};
+
 const RACE = JSON.parse(
   readFileSync(resolve(process.cwd(), 'examples/race-registration.form.json'), 'utf-8'),
 ) as Record<string, unknown>;
@@ -81,12 +109,29 @@ describe('the published document', () => {
     expect(html).toContain('--fx-accent:');
   });
 
-  it('shows the validation errors from a server-side round trip', () => {
+  it('does NOT greet the visitor with errors before they have typed', () => {
     const { html, valid } = publishDocument({ schema: RACE, data: {} });
 
+    // A document served for the first time has no submission to
+    // complain about. One that opens with "First Name is required"
+    // reads as broken rather than ready.
+    expect(html).not.toContain('is required');
+    expect(html).not.toContain('role="alert"');
+    // And with nothing submitted there is nothing to be invalid.
+    expect(valid).toBe(true);
+  });
+
+  it('shows the validation errors from a server-side round trip', () => {
+    // A round trip: the server has received a submission and is
+    // re-rendering the form with what it got.
+    const { html, valid } = publishDocument({
+      schema: RACE,
+      data: { firstName: 'Ada', lastName: 'Lovelace' },
+    });
+
     expect(valid).toBe(false);
-    // The empty submission fails the required fields, so the errors
-    // must be in the markup.
+    // The submission is missing the email, so the error must be in
+    // the markup.
     expect(html).toContain('is required');
     expect(html).toContain('role="alert"');
   });
@@ -101,6 +146,124 @@ describe('the published document', () => {
       },
     });
     expect(valid).toBe(true);
+  });
+
+  describe('the round trip', () => {
+    it('shows what the user typed', () => {
+      const { html } = publishDocument({
+        schema: RACE,
+        data: { firstName: 'Ada', lastName: 'Lovelace' },
+      });
+
+      expect(html).toContain('value="Ada"');
+      expect(html).toContain('value="Lovelace"');
+    });
+
+    it('escapes a value carrying markup', () => {
+      const { html } = publishDocument({
+        schema: RACE,
+        data: { firstName: '<script>alert(1)</script>' },
+      });
+
+      expect(html).not.toContain('<script>alert(1)</script>');
+      expect(html).toContain('&lt;script&gt;');
+    });
+
+    it('shows a nested value at its path', () => {
+      const { html } = publishDocument({
+        schema: NESTED,
+        data: { contact: { email: 'ada@example.com' } },
+      });
+
+      expect(html).toContain('value="ada@example.com"');
+    });
+
+    it('marks a ticked checkbox', () => {
+      const { html } = publishDocument({
+        schema: CHECKBOX,
+        data: { acceptTerms: true },
+      });
+
+      expect(html).toMatch(/type="checkbox"[^>]*checked/);
+    });
+
+    it('leaves an unticked checkbox unticked', () => {
+      const { html } = publishDocument({
+        schema: CHECKBOX,
+        data: { acceptTerms: false },
+      });
+
+      expect(html).not.toMatch(/type="checkbox"[^>]*checked/);
+    });
+  });
+
+  describe('the submission target', () => {
+    it('is a view with no action: there is no form and no button', () => {
+      const { html } = publishDocument({ schema: RACE });
+
+      expect(html).not.toContain('<form');
+      expect(html).not.toContain('data-submit');
+    });
+
+    it('becomes a real form when it has an action', () => {
+      const { html } = publishDocument({
+        schema: RACE,
+        action: '/submit',
+      });
+
+      expect(html).toContain('<form');
+      expect(html).toContain('method="post"');
+      expect(html).toContain('action="/submit"');
+      // A button that goes nowhere is worse than no button, so the
+      // button appears WITH the action.
+      expect(html).toContain('data-submit');
+    });
+
+    it('honours a GET method', () => {
+      const { html } = publishDocument({
+        schema: RACE,
+        action: '/search',
+        method: 'get',
+      });
+
+      expect(html).toContain('method="get"');
+    });
+
+    it('escapes the action, because it comes from the caller', () => {
+      const { html } = publishDocument({
+        schema: RACE,
+        action: '/submit"><script>alert(1)</script>',
+      });
+
+      expect(html).not.toContain('<script>alert(1)</script>');
+      expect(html).toContain('&lt;script&gt;');
+    });
+
+    it('takes a custom submit label', () => {
+      const { html } = publishDocument({
+        schema: RACE,
+        action: '/submit',
+        submitLabel: 'Envoyer',
+      });
+
+      expect(html).toContain('Envoyer');
+      expect(html).not.toContain('>Submit<');
+    });
+
+    it('keeps the fields inside the form element', () => {
+      const { html } = publishDocument({
+        schema: RACE,
+        action: '/submit',
+      });
+
+      const formStart = html.indexOf('<form');
+      const formEnd = html.indexOf('</form>');
+      const field = html.indexOf('data-fx-key="firstName"');
+
+      expect(formStart).toBeGreaterThan(-1);
+      expect(field).toBeGreaterThan(formStart);
+      expect(field).toBeLessThan(formEnd);
+    });
   });
 
   it('escapes a title carrying markup', () => {

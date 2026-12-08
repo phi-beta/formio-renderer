@@ -393,3 +393,74 @@ the user's direction that the form's fields should be rendered through the
 template mechanism, with the Form.io JSON passed in as data. The plan's
 "own renderer" approach is unchanged — the templates drive the PRESENTATION,
 and the IR keeps ownership of validation and the accessibility contract.
+
+---
+
+## Phase 3 — the wizard in the template path, and the published submission story
+
+**Committed** `2644d6b` (wizard) and the submission story after it.
+
+### What was wrong
+
+The wizard worked in the React renderer and **nowhere else**. The standalone
+export and the published document rendered every page flat, with no Back /
+Next, and every validation error visible on load. The published document had
+no way to receive a submission at all.
+
+### The wizard
+
+- The template data carries a `pages` collection, and the field renderer
+  takes a `pageKeys` filter.
+- `WIZARD_PAGE_TEMPLATE` and `resolvePageTemplateForForm` pick the template.
+- The **runtime owns the navigation** — Back, Next, and the submit button —
+  exactly as it already owned the submit button. A template author never has
+  to remember to add it.
+- The submit button appears on the **LAST page only**: a form that could be
+  submitted half-way through is a form that submits incomplete data.
+- Next is blocked while the current page is invalid, and that page's errors
+  are shown.
+- Errors are shown only after a submit attempt — the `submitted` flag. A form
+  that greets the user with "First Name is required" before they have typed
+  anything looks broken rather than ready.
+
+The template engine has **no arithmetic**, so the progress line reads
+`[% pageNumber %]`, not `[% pageIndex + 1 %]`. The 1-based number is exposed
+as data.
+
+### The published document
+
+- A published document with an **action** is an ordinary HTML form:
+  `<form method="post" action="...">`, **no JavaScript**. The browser's own
+  validation runs and the browser POSTs the fields.
+- The field names are the **submission paths**, so a nested field arrives as
+  `contact.email` and `address[city]`.
+- The publish layer owns the submit button, because there is no runtime to
+  own it.
+- **A document served for the first time shows no errors.** The errors
+  appear once there is a submission to complain about — that is the round
+  trip. The values come back populated too, so the round trip does not throw
+  away what the user typed.
+
+### Defects found and fixed along the way
+
+1. `aria-required` and `aria-invalid` on a `<fieldset>` — a **critical**
+   axe-core violation. The a11y gate had only ever scanned a form with no
+   radio group in it, so the defect was pre-existing and invisible.
+2. The template engine has no arithmetic, so the wizard's progress line
+   rendered literally.
+3. The published document greeted the visitor with three validation errors
+   before they had typed anything.
+4. The published document's fields had no `value`, so a round trip emptied
+   the form.
+
+### Verification
+
+- 300 unit tests across 18 files; typecheck clean.
+- The standalone export: 12/12 functional, 2/2 axe-core clean.
+- The published document: 10/11 functional (view and postable shapes),
+  2/2 axe-core clean on both.
+- A real browser POST: `firstName=Ada&lastName=Ada&age=42&emailAddress=...`,
+  `application/x-www-form-urlencoded`. The browser's own validation blocked
+  the empty submit.
+- The nested form POSTs `contact.email` and `address[city]` — the submission
+  paths, which is what a server needs to rebuild the nested object.

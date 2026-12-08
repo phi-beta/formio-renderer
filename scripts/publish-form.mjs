@@ -3,12 +3,18 @@
  *
  * Usage:
  *   node scripts/publish-form.mjs <form.json> <out.html> [--template <file>] [--theme <id>]
+ *                                 [--action <url>] [--method <post|get>]
  *
  * The output is a STATIC document: the form's fields are rendered on
  * the server, with the template's markup, and the result is written
  * to disk. It carries no runtime and fetches nothing, so it can be
  * served by anything - and it is immutable once written, which is
  * the W3C pattern.
+ *
+ * With `--action`, the document is wrapped in a `<form>` element that
+ * POSTs to that URL. The browser's own validation runs and the browser
+ * sends the fields - no JavaScript involved. Without it, the document
+ * is a view: the fields are there and there is nowhere to send them.
  *
  * The difference from `export-standalone.mjs`: the standalone export
  * carries the runtime so the form validates live in the browser and
@@ -47,10 +53,39 @@ const theme = themeId
   ? getTemplate(themeId)?.tokens
   : BUILT_IN_TEMPLATES.find((t) => t.id === 'noetroniq-light')?.tokens;
 
+const action = arg('--action');
+const method = arg('--method');
+if (method && method !== 'post' && method !== 'get') {
+  console.error(`--method must be "post" or "get", got "${method}"`);
+  process.exit(2);
+}
+
+// The submitted data, for a SERVER-SIDE ROUND TRIP.
+//
+// A server that has received a POST re-renders the form with what it
+// got, and the validation errors are rendered into the document. The
+// data is given as JSON on the command line or in a file.
+//
+// Without it, the document is served for the FIRST time, and it shows
+// no errors at all: a form that opens with "First Name is required"
+// before anyone has typed anything reads as broken rather than ready.
+const dataArg = arg('--data');
+const dataFile = arg('--data-file');
+let data = {};
+if (dataFile) {
+  data = JSON.parse(readFileSync(resolve(dataFile), 'utf-8'));
+} else if (dataArg) {
+  data = JSON.parse(dataArg);
+}
+
 const { html, valid } = publishDocument({
   schema,
   template,
   theme,
+  action,
+  method: method === 'get' ? 'get' : method === 'post' ? 'post' : undefined,
+  submitLabel: arg('--submit-label'),
+  data,
   title: typeof schema.title === 'string' ? schema.title : basename(formPath, '.json'),
 });
 

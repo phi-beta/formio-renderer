@@ -16,6 +16,7 @@
 import { fieldA11y } from '../a11y/field-a11y.js';
 import type { FormNode, FormIR } from '../schema/ir.js';
 import { evaluateVisibility } from '../conditional/evaluate.js';
+import { getPath } from '../submission/path.js';
 import type { ValidationIssue } from '../validation/validate.js';
 
 /** Renders a field's markup for a template. */
@@ -116,6 +117,14 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
     const required = a11y.required;
     const describedBy = a11y.describedBy;
 
+    // The current value of the field, read through its SUBMISSION
+    // PATH. A published document that re-renders after a submission
+    // has to show what the user typed, or the round trip throws it
+    // away and asks for it all again.
+    const current = getPath(data, node.dataPath ?? key);
+    const currentText =
+      current === undefined || current === null ? '' : String(current);
+
     const parts: string[] = [];
     parts.push(`<div class="fx-field${a11y.invalid ? ' fx-field--invalid' : ''}" data-fx-type="${escape(node.type)}" data-fx-key="${escape(key)}">`);
 
@@ -144,14 +153,22 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
 
     switch (node.type) {
       case 'textarea': {
-        parts.push(`<textarea class="fx-input fx-textarea" ${common.join(' ')}></textarea>`);
+        parts.push(
+          `<textarea class="fx-input fx-textarea" ${common.join(' ')}>${escape(currentText)}</textarea>`,
+        );
         break;
       }
       case 'checkbox': {
         // A single checkbox: the label is the control's own label, so
         // the id goes on the input and the wrapping label binds to it.
+        //
+        // A checkbox's value is BOOLEAN, so it is checked when the
+        // submission says so - `true`, `"true"`, or `"on"` (what a
+        // browser sends for a ticked box).
+        const checked =
+          current === true || currentText === 'true' || currentText === 'on';
         parts.push(
-          `<input class="fx-checkbox" type="checkbox" ${common.join(' ')}>`,
+          `<input class="fx-checkbox" type="checkbox" ${common.join(' ')}${checked ? ' checked' : ''}>`,
         );
         break;
       }
@@ -162,7 +179,16 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
               `<option value="${escape(String(option.value))}">${escape(String(option.label))}</option>`,
           )
           .join('');
-        parts.push(`<select class="fx-input fx-select" ${common.join(' ')}>${options}</select>`);
+        // A select's current value is the option that is selected, so
+        // the round trip shows the choice that was made.
+        const selected = currentText
+          ? options.replace(
+              /(<option value="([^"]*)")/g,
+              (match, open: string, value: string) =>
+                value === currentText ? `${open} selected` : match,
+            )
+          : options;
+        parts.push(`<select class="fx-input fx-select" ${common.join(' ')}>${selected}</select>`);
         break;
       }
       case 'radio':
@@ -175,9 +201,18 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
         const choices = node.options
           .map((option, index) => {
             const optionId = `${a11y.inputId}-${index}`;
+            // A radio group holds ONE value, so the option whose value
+            // matches is the checked one. A checkbox group holds a
+            // set, so a boolean-ish value means the box is ticked.
+            const optionValue = String(option.value);
+            const checked =
+              node.type === 'radio'
+                ? currentText === optionValue
+                : current === true || currentText === optionValue;
             return (
               `<div class="fx-choice">` +
-              `<input type="${node.type === 'radio' ? 'radio' : 'checkbox'}" id="${escape(optionId)}" name="${escape(node.dataPath ?? key)}" value="${escape(String(option.value))}"` +
+              `<input type="${node.type === 'radio' ? 'radio' : 'checkbox'}" id="${escape(optionId)}" name="${escape(node.dataPath ?? key)}" value="${escape(optionValue)}"` +
+              `${checked ? ' checked' : ''}` +
               `${required ? ' required' : ''}` +
               `${a11y.invalid ? ' aria-invalid="true"' : ''}` +
               `>` +
@@ -214,8 +249,10 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
           ? ` placeholder="${escape(node.placeholder)}"`
           : '';
         const requiredAttr = required ? ' required' : '';
+        // The current value, so a round trip shows what was typed.
+        const valueAttr = currentText ? ` value="${escape(currentText)}"` : '';
         parts.push(
-          `<input class="fx-input" type="${inputType}" ${common.join(' ')}${placeholder}${requiredAttr}>`,
+          `<input class="fx-input" type="${inputType}" ${common.join(' ')}${valueAttr}${placeholder}${requiredAttr}>`,
         );
         break;
       }

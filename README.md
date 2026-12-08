@@ -134,6 +134,46 @@ The output is a complete, static HTML document — no runtime, nothing fetched.
 It can be written to disk and served by anything, and it is immutable once
 published.
 
+#### Giving a published form somewhere to go
+
+A published document has two shapes.
+
+**A view** — the default. The fields are rendered and there is nowhere to
+send them, so there is no form element and no submit button. It is a
+document, not an endpoint.
+
+**A postable form** — give it an action and it becomes an ordinary HTML
+form, with **no JavaScript at all**:
+
+```bash
+node scripts/publish-form.mjs form.json out.html --action /submit
+```
+
+The browser's own validation runs (the `required` attribute is already on
+every required field), and the browser POSTs the fields as
+`application/x-www-form-urlencoded`. Any static host can receive it — a
+serverless function, a form service, an inbox.
+
+The field names are the **submission paths**, so a nested field arrives as
+`contact.email` and `address[city]`, which is exactly what a server needs
+to rebuild the nested object.
+
+#### The round trip
+
+A server that receives a POST can re-render the document with what it got.
+Pass the submitted data and the validation errors are rendered in, and the
+fields come back populated:
+
+```bash
+node scripts/publish-form.mjs form.json out.html \
+  --action /submit --data '{"firstName":"Ada"}'
+```
+
+A document served for the **first** time shows **no errors at all**. A form
+that opens with "First Name is required" before anyone has typed anything
+reads as broken rather than ready — the errors appear once there is a
+submission to complain about.
+
 ### Export a standalone form
 
 ```bash
@@ -229,6 +269,10 @@ incomplete data.
 Validation errors are shown only once the user has tried to submit, or has
 touched the page they are on. A form that greets the user with "First Name is
 required" before they have typed anything looks broken rather than ready.
+
+A published document has no runtime, so it has no pages to move between: every
+page is rendered as a labelled section, and a postable published form carries
+its submit button once, at the end.
 
 ---
 
@@ -378,27 +422,6 @@ conditional form.
 |---|---|
 | `scripts/export-standalone.mjs` | produces the self-contained export |
 | `scripts/standalone-check.py` | the export works in a real browser (12 checks) |
-| `scripts/publish-form.mjs` | produces the static published document |
-| `scripts/publish-check.py` | the published document renders correctly (9 checks) |
-| `scripts/a11y-standalone-scan.py` | axe-core finds nothing (2 modes) |
-
-The browser-based scripts need `playwright` and `axe-core-python`:
-
-```bash
-pip install playwright axe-core-python
-```
-
----
-
-## Compatibility
-
-This renderer implements the **documented** Form.io JSON schema. A formal
-conformance comparison against `formiojs` has not been run yet — until it has,
-the honest claim is "implements the documented schema", not "is compatible with
-formiojs".
-
----
-
-## Licence
-
-MIT
+| `scripts/publish-form.mjs` | produces the published document |
+| `scripts/publish-check.py` | the published document works in a real browser (10-11 checks) |
+| `scripts/a11y-standalone-scan.py` | axe-core finds no violations (2/2 clean) |
