@@ -1,0 +1,16 @@
+/**
+ * The studio barrel.
+ *
+ * The studio is the authoring surface. It is SEPARATE from the renderer so
+ * that a consumer can ship a form without shipping the studio — the studio's
+ * dependencies never reach a published form.
+ */
+
+export { FormStudio, type FormStudioProps, type StudioMode } from './FormStudio.js';
+export { FormList, type FormListProps } from './FormList.js';
+export { SchemaEditor, type SchemaEditorProps, IssueRow } from './SchemaEditor.js';
+export { FreeformEditor, type FreeformEditorProps } from './FreeformEditor.js';
+export { GeneratePanel, type GeneratePanelProps } from './GeneratePanel.js';
+export { TemplatePicker, type TemplatePickerProps, TemplateSwatch } from './TemplatePicker.js';
+export { PreviewPane, type PreviewPaneProps } from './PreviewPane.js';
+export { useRegistry, type UseRegistryOptions, type UseRegistryValue } from './useRegistry.js';

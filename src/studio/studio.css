@@ -1,0 +1,828 @@
+/**
+ * The studio and theme stylesheet.
+ *
+ * Two things live here:
+ *
+ *   1. The THEME layer — every visual property of a rendered form is read
+ *      from a CSS custom property. The renderer writes those properties;
+ *      this stylesheet consumes them. That is what makes a theme a data
+ *      change rather than a code change, and what lets a consumer theme a
+ *      form with plain CSS.
+ *
+ *   2. The STUDIO layer — the authoring chrome. These class names are the
+ *      studio's public API; a consumer can restyle the studio without
+ *      reaching into its internals.
+ *
+ * The two are separate files' worth of concern but ship together, because a
+ * consumer using the studio needs both.
+ */
+
+/* ------------------------------------------------------------------ theme */
+
+/*
+ * The form's own defaults. A form rendered WITHOUT a template still looks
+ * right, because these are the fallback values for every custom property.
+ */
+.fx-form {
+  --fx-background: #f7f8fa;
+  --fx-surface: #ffffff;
+  --fx-surface-subtle: #f1f3f6;
+  --fx-surface-raised: #ffffff;
+  --fx-surface-inset: #eceff3;
+  --fx-surface-danger: #fdf1f0;
+  --fx-surface-warning: #fff8ec;
+
+  --fx-text: #14181f;
+  --fx-text-secondary: #3c4553;
+  --fx-text-muted: #59616e;
+  --fx-text-heading: #14181f;
+  --fx-text-on-accent: #ffffff;
+  --fx-danger: #b3261e;
+  --fx-link: #1c56b3;
+
+  --fx-border: #c9ced8;
+  --fx-border-subtle: #dde1e8;
+  --fx-border-strong: #9aa3b2;
+
+  --fx-accent: #1c56b3;
+  --fx-accent-contrast: #ffffff;
+  --fx-focus: #1c56b3;
+  --fx-focus-width: 3px;
+  --fx-danger-border: #b3261e;
+
+  --fx-font-heading: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+  --fx-font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fx-font-mono: 'Fira Code', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --fx-font-size: 16px;
+  --fx-line-height: 1.55;
+  --fx-space-1: 4px;
+  --fx-space-2: 8px;
+  --fx-space-3: 12px;
+  --fx-space-4: 16px;
+  --fx-space-5: 24px;
+  --fx-radius-sm: 4px;
+  --fx-radius: 8px;
+  --fx-radius-lg: 12px;
+  --fx-target-touch-min: 44px;
+
+  /* Layout options, written by the template. */
+  --fx-template-surface: card;
+  --fx-template-border-weight: thin;
+  --fx-template-density: comfortable;
+  --fx-template-label-placement: above;
+  --fx-template-action-placement: right;
+
+  box-sizing: border-box;
+  color: var(--fx-text);
+  font-family: var(--fx-font);
+  font-size: var(--fx-font-size);
+  line-height: var(--fx-line-height);
+}
+
+.fx-form *,
+.fx-form *::before,
+.fx-form *::after {
+  box-sizing: inherit;
+}
+
+.fx-form__body {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fx-title {
+  margin: 0 0 var(--fx-space-4);
+  font-family: var(--fx-font-heading);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--fx-text-heading);
+}
+
+/* The card surface — the template's `surface: card` option. */
+.fx-form--template-card > .fx-form__body {
+  background: var(--fx-surface);
+  border: 1px solid var(--fx-border);
+  border-radius: var(--fx-radius-lg);
+  padding: var(--fx-space-5);
+}
+
+.fx-form--template-card > .fx-title {
+  margin-bottom: var(--fx-space-4);
+}
+
+/* The plain surface — no card, floats on the page. */
+.fx-form--template-plain > .fx-form__body {
+  padding: 0;
+}
+
+/* Density. */
+.fx-form--density-compact {
+  --fx-space-4: 10px;
+  --fx-space-5: 14px;
+}
+
+/* Panels. */
+.fx-panel {
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--fx-space-5);
+}
+
+.fx-panel__legend {
+  padding: 0;
+  margin: 0 0 var(--fx-space-3);
+  font-family: var(--fx-font-heading);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--fx-text-heading);
+}
+
+.fx-panel--collapsible {
+  border: 1px solid var(--fx-border-subtle);
+  border-radius: var(--fx-radius);
+  background: var(--fx-surface-subtle);
+  padding: var(--fx-space-4);
+}
+
+.fx-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--fx-space-4);
+}
+
+.fx-column {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Fields. */
+.fx-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-space-1);
+  margin-bottom: var(--fx-space-4);
+}
+
+.fx-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--fx-text-secondary);
+}
+
+.fx-help {
+  font-size: 0.8125rem;
+  color: var(--fx-text-muted);
+}
+
+.fx-input {
+  width: 100%;
+  min-height: var(--fx-target-touch-min);
+  padding: var(--fx-space-2) var(--fx-space-3);
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--fx-text);
+  background: var(--fx-surface);
+  border: 1px solid var(--fx-border-strong);
+  border-radius: var(--fx-radius-sm);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.fx-input:focus-visible {
+  outline: none;
+  border-color: var(--fx-focus);
+  box-shadow: 0 0 0 var(--fx-focus-width) color-mix(in srgb, var(--fx-focus) 35%, transparent);
+}
+
+.fx-input[aria-invalid='true'] {
+  border-color: var(--fx-danger-border);
+}
+
+.fx-input:disabled {
+  background: var(--fx-surface-inset);
+  color: var(--fx-text-muted);
+  cursor: not-allowed;
+}
+
+.fx-textarea {
+  min-height: calc(var(--fx-target-touch-min) * 2);
+  resize: vertical;
+}
+
+.fx-code {
+  font-family: var(--fx-font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.fx-checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--fx-space-2);
+}
+
+.fx-checkbox input {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  accent-color: var(--fx-accent);
+}
+
+.fx-field__error {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--fx-danger);
+}
+
+/* Buttons. */
+.fx-actions {
+  display: flex;
+  gap: var(--fx-space-3);
+  align-items: center;
+  margin-top: var(--fx-space-4);
+}
+
+.fx-form--labels-inline .fx-field {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--fx-space-3);
+}
+
+.fx-form--labels-inline .fx-label {
+  min-width: 12ch;
+}
+
+.fx-button {
+  min-height: var(--fx-target-touch-min);
+  padding: var(--fx-space-2) var(--fx-space-4);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  border-radius: var(--fx-radius-sm);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.fx-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 var(--fx-focus-width) color-mix(in srgb, var(--fx-focus) 35%, transparent);
+}
+
+.fx-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fx-button--primary {
+  background: var(--fx-accent);
+  color: var(--fx-accent-contrast);
+}
+
+.fx-button--primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.fx-button--secondary {
+  background: var(--fx-surface);
+  color: var(--fx-text);
+  border-color: var(--fx-border-strong);
+}
+
+.fx-button--secondary:hover:not(:disabled) {
+  background: var(--fx-surface-subtle);
+}
+
+.fx-button--danger {
+  background: var(--fx-danger-border);
+  color: #ffffff;
+}
+
+.fx-button--small {
+  min-height: 32px;
+  padding: var(--fx-space-1) var(--fx-space-2);
+  font-size: 0.8125rem;
+}
+
+/* Wizard. */
+.fx-breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fx-space-1);
+  list-style: none;
+  margin: 0 0 var(--fx-space-4);
+  padding: 0;
+}
+
+.fx-breadcrumb__step {
+  padding: var(--fx-space-1) var(--fx-space-3);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--fx-text-muted);
+  background: transparent;
+  border: 1px solid var(--fx-border-subtle);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.fx-breadcrumb__step[aria-current='step'] {
+  color: var(--fx-accent-contrast);
+  background: var(--fx-accent);
+  border-color: var(--fx-accent);
+}
+
+.fx-breadcrumb__step:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.fx-summary {
+  margin: var(--fx-space-3) 0 0;
+  padding: var(--fx-space-2) var(--fx-space-3);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--fx-danger);
+  background: var(--fx-surface-danger);
+  border-left: 3px solid var(--fx-danger-border);
+  border-radius: var(--fx-radius-sm);
+}
+
+.fx-schema-issues {
+  margin-bottom: var(--fx-space-4);
+  padding: var(--fx-space-3);
+  background: var(--fx-surface-warning);
+  border-radius: var(--fx-radius);
+  font-size: 0.875rem;
+}
+
+/* ----------------------------------------------------------------- studio */
+
+.fx-studio {
+  --studio-gap: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  font-family: var(--fx-font, 'Inter', system-ui, sans-serif);
+  color: #14181f;
+  background: #f7f8fa;
+}
+
+.fx-studio__header {
+  padding: var(--studio-gap) var(--studio-gap) 0;
+}
+
+.fx-studio__title {
+  margin: 0;
+  font-family: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.fx-studio__subtitle {
+  margin: var(--space-2, 4px) 0 0;
+  font-size: 0.875rem;
+  color: #59616e;
+}
+
+.fx-studio__error {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #b3261e;
+  background: #fdf1f0;
+  border-left: 3px solid #b3261e;
+  border-radius: 4px;
+}
+
+.fx-studio__body {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr) 380px;
+  gap: var(--studio-gap);
+  padding: var(--studio-gap);
+  align-items: start;
+  flex: 1;
+}
+
+@media (max-width: 1100px) {
+  .fx-studio__body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fx-studio__sidebar,
+.fx-studio__main,
+.fx-studio__aside {
+  background: #ffffff;
+  border: 1px solid #e3e7ed;
+  border-radius: 12px;
+  padding: var(--studio-gap);
+}
+
+.fx-studio__sidebar {
+  position: sticky;
+  top: var(--studio-gap);
+}
+
+.fx-studio__empty {
+  margin: 0;
+  padding: var(--studio-gap) 0;
+  font-size: 0.875rem;
+  color: #59616e;
+}
+
+.fx-studio__aside-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.fx-studio__aside-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.fx-disclosure {
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #1c56b3;
+  background: none;
+  border: 0;
+  padding: 4px;
+  cursor: pointer;
+}
+
+/* The form list. */
+.fx-form-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fx-form-list__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  border-radius: 8px;
+  margin-bottom: 4px;
+}
+
+.fx-form-list__item--selected {
+  background: #eef2f7;
+}
+
+.fx-form-list__button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 10px;
+  font-family: inherit;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  color: inherit;
+}
+
+.fx-form-list__button:focus-visible {
+  outline: 2px solid #1c56b3;
+  outline-offset: -2px;
+}
+
+.fx-form-list__name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.fx-form-list__description {
+  font-size: 0.8125rem;
+  color: #59616e;
+}
+
+.fx-form-list__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.fx-tag {
+  padding: 1px 6px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #3c4553;
+  background: #eceff3;
+  border-radius: 999px;
+}
+
+.fx-form-list__delete {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-top: 6px;
+  font-size: 1rem;
+  line-height: 1;
+  color: #59616e;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.fx-form-list__delete:hover {
+  color: #b3261e;
+  background: #fdf1f0;
+}
+
+.fx-form-list__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+}
+
+/* The authoring area. */
+.fx-studio__modes {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #e3e7ed;
+  margin-bottom: 16px;
+}
+
+.fx-tab-button {
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #59616e;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.fx-tab-button--active {
+  color: #14181f;
+  border-bottom-color: #1c56b3;
+}
+
+.fx-tab-button:focus-visible {
+  outline: 2px solid #1c56b3;
+  outline-offset: -3px;
+}
+
+.fx-author__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.fx-author__meta .fx-field {
+  flex: 1 1 200px;
+  margin-bottom: 0;
+}
+
+.fx-field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.fx-field--checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.fx-field--grow {
+  flex: 1 1 240px;
+}
+
+.fx-fieldset {
+  border: 1px solid #e3e7ed;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 16px 0 0;
+}
+
+.fx-fieldset--inline {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.fx-legend {
+  padding: 0 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #59616e;
+}
+
+.fx-field-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.fx-field-list__row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 8px 0;
+  border-bottom: 1px solid #eef1f5;
+}
+
+.fx-field-list__row .fx-field {
+  margin-bottom: 0;
+}
+
+/* Issues. */
+.fx-issues {
+  margin-top: 12px;
+  padding: 12px;
+  background: #fdf1f0;
+  border-radius: 8px;
+}
+
+.fx-issues__title {
+  margin: 0 0 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #721817;
+}
+
+.fx-issues__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fx-issues__item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 0;
+  font-size: 0.8125rem;
+}
+
+.fx-issues__severity {
+  flex: none;
+  padding: 1px 6px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-radius: 4px;
+  background: #b3261e;
+  color: #ffffff;
+}
+
+.fx-issues__item[data-severity='warning'] .fx-issues__severity {
+  background: #8a5a00;
+}
+
+.fx-issues__message {
+  flex: 1 1 240px;
+}
+
+.fx-issues__path {
+  font-family: 'Fira Code', ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: #59616e;
+}
+
+.fx-notice {
+  font-size: 0.8125rem;
+  color: #3c4553;
+  margin: 0;
+}
+
+.fx-studio__dirty {
+  margin: 0;
+  padding: 8px var(--studio-gap);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #8a5a00;
+  background: #fff8ec;
+  border-top: 1px solid #f0dcb4;
+}
+
+/* Templates. */
+.fx-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.fx-template {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid #e3e7ed;
+  border-radius: 8px;
+  cursor: pointer;
+  background: #ffffff;
+}
+
+.fx-template--selected {
+  border-color: #1c56b3;
+  box-shadow: 0 0 0 1px #1c56b3;
+}
+
+.fx-template:focus-within {
+  outline: 2px solid #1c56b3;
+  outline-offset: 1px;
+}
+
+.fx-template__radio {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fx-template__name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.fx-template__description {
+  font-size: 0.75rem;
+  color: #59616e;
+}
+
+.fx-swatch {
+  display: block;
+  position: relative;
+  height: 42px;
+  border: 1px solid;
+  border-radius: 6px;
+  padding: 6px;
+  overflow: hidden;
+}
+
+.fx-swatch__bar {
+  display: block;
+  height: 6px;
+  width: 60%;
+  border-radius: 2px;
+  margin-bottom: 5px;
+}
+
+.fx-swatch__line {
+  display: block;
+  height: 3px;
+  width: 85%;
+  border-radius: 2px;
+  opacity: 0.7;
+  margin-bottom: 3px;
+}
+
+.fx-swatch__line--short {
+  width: 55%;
+  opacity: 0.45;
+}
+
+.fx-swatch__field {
+  display: block;
+  height: 10px;
+  width: 100%;
+  border: 1px solid;
+  border-radius: 3px;
+  margin-top: 5px;
+}
+
+/* Preview. */
+.fx-preview {
+  margin-top: 16px;
+}
+
+.fx-preview__summary {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #3c4553;
+  cursor: pointer;
+  margin-top: 12px;
+}
+
+.fx-preview__data {
+  margin: 8px 0 0;
+  padding: 10px;
+  font-family: 'Fira Code', ui-monospace, monospace;
+  font-size: 0.75rem;
+  background: #f1f3f6;
+  border-radius: 6px;
+  overflow-x: auto;
+}

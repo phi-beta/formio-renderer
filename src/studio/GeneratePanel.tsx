@@ -1,0 +1,144 @@
+/**
+ * The generate panel — the LLM authoring path.
+ *
+ * The panel owns the BRIEF and the call; the model is the caller's. The
+ * studio never imports an LLM client, never holds a credential and never
+ * decides which model to use — the consumer passes a `generate` function and
+ * this panel calls it.
+ *
+ * The draft the model returns is validated by `schemaFromLlmDraft`, which
+ * is the SAME validation the paste path uses. A model cannot produce a form
+ * that skips the checks.
+ */
+
+import { useState, type ReactNode } from 'react';
+import { schemaFromLlmDraft, type AuthoringIssue } from '../core/authoring/authoring.js';
+import type { FormDefinition } from '../core/registry/registry.js';
+import { IssueRow } from './SchemaEditor.js';
+import type { BUILT_IN_TEMPLATES } from '../core/theme/templates.js';
+
+/** Props for the generate panel. */
+export interface GeneratePanelProps {
+  /** The form being edited, or undefined for a new form. */
+  form: FormDefinition | undefined;
+  /** Turns a brief into a form draft. Supplied by the caller. */
+  generate?: (brief: string) => Promise<unknown>;
+  /** Called when the user saves. */
+  onSave: (name: string, schema: unknown, description: string, templateId: string) => void;
+  /** Called when the editor's content changes. */
+  onDirty: (dirty: boolean) => void;
+  /** The available templates. */
+  templates: typeof BUILT_IN_TEMPLATES;
+}
+
+/** The generate-with-AI panel. */
+export function GeneratePanel({
+  form,
+  generate,
+  onSave,
+  onDirty,
+  templates,
+}: GeneratePanelProps): ReactNode {
+  const [brief, setBrief] = useState('');
+  const [running, setRunning] = useState(false);
+  const [issues, setIssues] = useState<AuthoringIssue[]>([]);
+  const [error, setError] = useState<string | undefined>(undefined);
+  const [draft, setDraft] = useState<{ title: string; schema: unknown } | undefined>(undefined);
+
+  const handleGenerate = async (): Promise<void> => {
+    if (!generate || brief.trim().length === 0) return;
+    setRunning(true);
+    setError(undefined);
+    setIssues([]);
+    try {
+      const raw = await generate(brief);
+      const result = schemaFromLlmDraft(raw);
+      setIssues(result.issues);
+      if (result.schema && result.ok) {
+        const title =
+          (result.draft?.title as string | undefined) ??
+          (typeof raw === 'object' && raw !== null
+            ? String((raw as Record<string, unknown>).title ?? 'Generated form')
+            : 'Generated form');
+        setDraft({ title, schema: result.schema });
+        onDirty(true);
+      } else {
+        setDraft(undefined);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      setDraft(undefined);
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <div className="fx-author">
+      {!generate ? (
+        <p className="fx-notice">
+          No generator is configured. Pass a <code>generate</code> function to the studio to enable
+          this path — the studio does not call a model itself, so the caller keeps control of the
+          model, the credentials and the cost.
+        </p>
+      ) : null}
+
+      <label className="fx-field">
+        <span className="fx-label">Describe the form you want</span>
+        <textarea
+          className="fx-input fx-textarea"
+          rows={5}
+          value={brief}
+          placeholder="A race registration form collecting entrant details, contact information and emergency contact."
+          onChange={(event) => setBrief(event.target.value)}
+        />
+      </label>
+
+      <div className="fx-actions">
+        <button
+          type="button"
+          className="fx-button fx-button--primary"
+          disabled={!generate || running || brief.trim().length === 0}
+          onClick={() => void handleGenerate()}
+        >
+          {running ? 'Generating…' : 'Generate form'}
+        </button>
+      </div>
+
+      {error ? (
+        <p className="fx-studio__error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {issues.length > 0 ? (
+        <div className="fx-issues">
+          <h3 className="fx-issues__title">Problems with the generated form</h3>
+          <ul className="fx-issues__list">
+            {issues.map((issue, index) => (
+              <IssueRow key={`${issue.code}-${index}`} issue={issue} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {draft ? (
+        <div className="fx-actions">
+          <button
+            type="button"
+            className="fx-button fx-button--primary"
+            onClick={() => {
+              onSave(draft.title, draft.schema, '', templates[0]!.id);
+              onDirty(false);
+            }}
+          >
+            {form ? 'Replace this form' : 'Create form from the draft'}
+          </button>
+          <span className="fx-notice">
+            The generated schema passed validation. Review it in the Paste JSON tab before saving.
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+}

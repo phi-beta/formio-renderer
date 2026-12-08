@@ -1,10 +1,10 @@
 /**
- * Core barrel — the framework-agnostic half of the library.
+ * The core barrel — the framework-agnostic surface.
  *
- * Everything exported here runs in Node, in a browser, or in a worker: no
- * React, no DOM. That is what makes server-side validation against the
- * same schema possible, and it is why the React layer is a separate entry
- * point rather than the only one.
+ * Nothing here imports React or touches the DOM, so this module can be used
+ * in a browser, a Node server, a worker or a build script. That is what
+ * makes server-side validation possible: the same code that validates in the
+ * browser validates on the server.
  */
 
 export * from './schema/component-types.js';
@@ -14,3 +14,8 @@ export * from './schema/parse.js';
 export * from './conditional/evaluate.js';
 export * from './validation/validate.js';
 export * from './layout/wizard.js';
+export * from './theme/theme.js';
+export * from './theme/templates.js';
+export * from './registry/registry.js';
+export * from './registry/store.js';
+export * from './authoring/authoring.js';

@@ -1,0 +1,256 @@
+/**
+ * The studio — the authoring interface.
+ *
+ * The studio is a SEPARATE surface from the renderer. A form rendered for a
+ * person filling it in carries no authoring controls; the studio is where
+ * those controls live.
+ *
+ * The separation is deliberate and load-bearing:
+ *
+ *   - `<FormRenderer>` renders a form. It has no notion of editing.
+ *   - `<FormStudio>` manages forms. It renders a preview, but the preview
+ *     is a CHILD of the studio's chrome.
+ *
+ * So the "clean option that displays no governance or management controls"
+ * the brief asks for is not a prop on the renderer — it is simply the
+ * renderer, used on its own. The studio composes it with its own chrome.
+ *
+ * The studio's authoring paths are three, all producing the same validated
+ * schema: PASTE (a Form.io JSON document), FREEFORM (a structured field
+ * list), and GENERATE (a natural-language brief via an LLM).
+ */
+
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useRegistry, type UseRegistryOptions } from './useRegistry.js';
+import { FormList } from './FormList.js';
+import { SchemaEditor } from './SchemaEditor.js';
+import { FreeformEditor } from './FreeformEditor.js';
+import { GeneratePanel } from './GeneratePanel.js';
+import { TemplatePicker } from './TemplatePicker.js';
+import { PreviewPane } from './PreviewPane.js';
+import type { FormDefinition } from '../core/registry/registry.js';
+import type { FormStore } from '../core/registry/store.js';
+import { BUILT_IN_TEMPLATES } from '../core/theme/templates.js';
+
+/** The authoring path the studio is currently using. */
+export type StudioMode = 'paste' | 'freeform' | 'generate';
+
+/** Props for the studio. */
+export interface FormStudioProps {
+  /** Where forms are persisted. Defaults to an in-memory store. */
+  store?: FormStore;
+  /** The registry's name. */
+  registryName?: string;
+  /** The templates available. Defaults to the built-in ones. */
+  templates?: typeof BUILT_IN_TEMPLATES;
+  /**
+   * The function that turns a natural-language brief into a form draft.
+   *
+   * The studio does NOT call an LLM itself — the caller owns the model
+   * choice, the credentials and the cost. This is a function the studio
+   * calls, so a consumer can point it at any model, or at a mock.
+   */
+  generate?: (brief: string) => Promise<unknown>;
+  /** Called when the user submits a form from the preview. */
+  onSubmit?: (form: FormDefinition, data: Record<string, unknown>) => void;
+  /** Extra class on the wrapping element. */
+  className?: string;
+}
+
+/**
+ * The authoring studio.
+ *
+ * The studio has two panes: a LIST of the forms in the registry, and the
+ * EDITING area for the selected form. The editing area has three authoring
+ * modes plus a live PREVIEW, so the user sees the form as they author it.
+ */
+export function FormStudio({
+  store,
+  registryName = 'Forms',
+  templates = BUILT_IN_TEMPLATES,
+  generate,
+  onSubmit,
+  className,
+}: FormStudioProps): ReactNode {
+  const registryOptions = useMemo<UseRegistryOptions>(
+    () => (store ? { store, name: registryName } : { name: registryName }),
+    [store, registryName],
+  );
+  const registry = useRegistry(registryOptions);
+  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [mode, setMode] = useState<StudioMode>('paste');
+  const [dirty, setDirty] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(true);
+
+  const selected = useMemo(
+    () => registry.forms.find((form) => form.id === selectedId),
+    [registry.forms, selectedId],
+  );
+
+  // Select the first form when the registry loads, so the studio never
+  // opens on an empty pane with a populated list beside it.
+  useEffect(() => {
+    if (!selectedId && registry.forms.length > 0) {
+      setSelectedId(registry.forms[0]!.id);
+    }
+  }, [registry.forms, selectedId]);
+
+  const handleSave = useCallback(
+    async (name: string, schema: unknown, description: string, templateId: string) => {
+      if (selected) {
+        await registry.update(selected.id, { name, schema, description, templateId });
+      } else {
+        const created = await registry.create({ name, schema, description, templateId });
+        setSelectedId(created.id);
+      }
+      setDirty(false);
+    },
+    [registry, selected],
+  );
+
+  const handleDelete = useCallback(
+    async (id: string) => {
+      await registry.remove(id);
+      if (selectedId === id) setSelectedId(undefined);
+    },
+    [registry, selectedId],
+  );
+
+  return (
+    <div className={`fx-studio${className ? ` ${className}` : ''}`}>
+      <header className="fx-studio__header">
+        <h1 className="fx-studio__title">Form studio</h1>
+        <p className="fx-studio__subtitle">
+          {registry.forms.length === 0
+            ? 'No forms yet. Author one with the panel on the right.'
+            : `${registry.forms.length} form${registry.forms.length === 1 ? '' : 's'} in ${registry.registry.name}.`}
+        </p>
+        {registry.error ? (
+          <p className="fx-studio__error" role="alert">
+            {registry.error}
+          </p>
+        ) : null}
+      </header>
+
+      <div className="fx-studio__body">
+        {/*
+          A `<nav>` rather than an `<aside>`: this list switches the MAIN
+          panel's content, so it is a navigation landmark, not complementary
+          content. `<aside>` would be a `complementary` region, which
+          mis-describes what it does.
+        */}
+        <nav className="fx-studio__sidebar" aria-label="Forms">
+          <FormList
+            forms={registry.forms}
+            selectedId={selectedId}
+            onSelect={(id) => {
+              setSelectedId(id);
+              setDirty(false);
+            }}
+            onDelete={handleDelete}
+          />
+        </nav>
+
+        <main className="fx-studio__main">
+          <div className="fx-studio__modes" role="tablist" aria-label="Authoring method">
+            {(['paste', 'freeform', 'generate'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                id={`fx-tab-${value}`}
+                aria-selected={mode === value}
+                aria-controls={`fx-panel-${value}`}
+                className={`fx-tab-button${mode === value ? ' fx-tab-button--active' : ''}`}
+                onClick={() => setMode(value)}
+              >
+                {value === 'paste' ? 'Paste JSON' : value === 'freeform' ? 'Freeform' : 'Generate with AI'}
+              </button>
+            ))}
+          </div>
+
+          <div
+            role="tabpanel"
+            id={`fx-panel-${mode}`}
+            aria-labelledby={`fx-tab-${mode}`}
+            className="fx-studio__panel"
+          >
+            {mode === 'paste' ? (
+              <SchemaEditor
+                key={selected?.id ?? 'new'}
+                form={selected}
+                onSave={handleSave}
+                onDirty={setDirty}
+                templates={templates}
+              />
+            ) : null}
+
+            {mode === 'freeform' ? (
+              <FreeformEditor
+                key={selected?.id ?? 'new'}
+                form={selected}
+                onSave={handleSave}
+                onDirty={setDirty}
+                templates={templates}
+              />
+            ) : null}
+
+            {mode === 'generate' ? (
+              <GeneratePanel
+                key={selected?.id ?? 'new'}
+                form={selected}
+                {...(generate ? { generate } : {})}
+                onSave={handleSave}
+                onDirty={setDirty}
+                templates={templates}
+              />
+            ) : null}
+          </div>
+
+          <div className="fx-studio__aside">
+            <div className="fx-studio__aside-head">
+              <h2 className="fx-studio__aside-title">Presentation</h2>
+              <button
+                type="button"
+                className="fx-disclosure"
+                aria-expanded={previewOpen}
+                aria-controls="fx-studio-preview"
+                onClick={() => setPreviewOpen((open) => !open)}
+              >
+                {previewOpen ? 'Hide preview' : 'Show preview'}
+              </button>
+            </div>
+
+            {selected ? (
+              <TemplatePicker
+                form={selected}
+                templates={templates}
+                onChange={(templateId) => {
+                  void registry.update(selected.id, { templateId });
+                }}
+              />
+            ) : null}
+
+            <div id="fx-studio-preview" hidden={!previewOpen}>
+              {selected ? (
+                <PreviewPane
+                  form={selected}
+                  templates={templates}
+                  {...(onSubmit ? { onSubmit: (data: Record<string, unknown>) => onSubmit(selected, data) } : {})}
+                />
+              ) : (
+                <p className="fx-studio__empty">Save a form to see its preview.</p>
+              )}
+            </div>
+          </div>
+        </main>
+      </div>
+
+      {dirty ? (
+        <p className="fx-studio__dirty" role="status">
+          Unsaved changes.
+        </p>
+      ) : null}
+    </div>
+  );
+}

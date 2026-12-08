@@ -22,6 +22,9 @@ import { useFormState, type FormState } from './useFormState.js';
 import { Layout } from './Layout.js';
 import type { ValidationIssue } from '../core/validation/validate.js';
 import type { FormNode } from '../core/schema/ir.js';
+import { templateToCssVariables } from '../core/theme/theme.js';
+import type { FormTemplate } from '../core/theme/theme.js';
+import { DEFAULT_TEMPLATE_ID, getTemplate } from '../core/theme/templates.js';
 
 /** Props for the form renderer. */
 export interface FormRendererProps {
@@ -43,6 +46,16 @@ export interface FormRendererProps {
   hideTitle?: boolean;
   /** Render the parse issues (schema problems) above the form. */
   showSchemaIssues?: boolean;
+  /**
+   * The template to render with.
+   *
+   * When omitted, the template named by `templateId` is used, falling back
+   * to the library default. Passing a template object is the direct form;
+   * `templateId` is the convenient one.
+   */
+  template?: FormTemplate;
+  /** The id of the template to render with. */
+  templateId?: string;
   /** Extra class on the wrapping element. */
   className?: string;
 }
@@ -77,10 +90,26 @@ export function FormRenderer({
   submitLabel = 'Submit',
   hideTitle,
   showSchemaIssues = false,
+  template,
+  templateId,
   className,
 }: FormRendererProps): ReactNode {
   const state = useFormState({ schema, initialData, onSubmit, onSubmitInvalid, wizard });
   const formRef = useRef<HTMLFormElement>(null);
+
+  // The resolved template. An explicit object wins; otherwise the named
+  // template is looked up, falling back to the library default. The theme is
+  // applied as CSS custom properties on the form's root element, so a theme
+  // change is a style change rather than a re-render of the tree.
+  const resolvedTemplate = useMemo(() => {
+    if (template) return template;
+    return getTemplate(templateId ?? DEFAULT_TEMPLATE_ID) ?? getTemplate(DEFAULT_TEMPLATE_ID)!;
+  }, [template, templateId]);
+
+  const themeVariables = useMemo(
+    () => templateToCssVariables(resolvedTemplate),
+    [resolvedTemplate],
+  );
 
   const errorCount = useMemo(() => Object.values(state.errors).reduce((total, list) => total + list.length, 0), [state.errors]);
 
@@ -100,7 +129,12 @@ export function FormRenderer({
   };
 
   return (
-    <div className={`fx-form${className ? ` ${className}` : ''}`} data-fx-display={state.ir.display}>
+    <div
+      className={`fx-form fx-form--template-${resolvedTemplate.options.surface} fx-form--density-${resolvedTemplate.options.density} fx-form--labels-${resolvedTemplate.options.labelPlacement}${className ? ` ${className}` : ''}`}
+      data-fx-display={state.ir.display}
+      data-fx-template={resolvedTemplate.id}
+      style={themeVariables as React.CSSProperties}
+    >
       {showSchemaIssues && state.issues.length > 0 ? (
         <details className="fx-schema-issues" role="note">
           <summary>
