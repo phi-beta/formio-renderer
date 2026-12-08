@@ -18,6 +18,7 @@
  */
 
 import type { FormTemplate } from '../theme/theme.js';
+import type { SubmissionTarget } from '../submission/submission.js';
 
 /** The identity and metadata of one form in a registry. */
 export interface FormDefinition {
@@ -42,6 +43,15 @@ export interface FormDefinition {
    * `undefined` means "use the library's default page template".
    */
   pageTemplate?: string | undefined;
+  /**
+   * Where this form's submitted data goes.
+   *
+   * Part of the form's definition, not of the template: a template
+   * lays out a page, it does not decide where data goes. Keeping it
+   * here is what lets the same form be published server-side and
+   * exported standalone without a schema change.
+   */
+  submission?: SubmissionTarget | undefined;
   /** Free-form tags, for filtering. */
   tags: string[];
   /** ISO-8601 creation timestamp. */
@@ -72,6 +82,8 @@ export interface CreateFormOptions {
   templateId?: string | undefined;
   /** The page template source. Defaults to the library default. */
   pageTemplate?: string | undefined;
+  /** Where the form's submitted data goes. */
+  submission?: SubmissionTarget | undefined;
   /** Free-form tags. */
   tags?: string[] | undefined;
   /** The form's id. Generated when omitted. */
@@ -122,6 +134,7 @@ export function createForm(options: CreateFormOptions, existingIds: readonly str
     schema: options.schema,
     templateId: options.templateId ?? 'noetroniq-light',
     pageTemplate: options.pageTemplate,
+    submission: options.submission,
     tags: options.tags ?? [],
     createdAt: now,
     updatedAt: now,
