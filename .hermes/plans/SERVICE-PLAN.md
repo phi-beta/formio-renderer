@@ -26,11 +26,44 @@
 | F2 | `file`, `signature` and `survey` render | **built** | `0122ec5` |
 | D.5 | The service's security: a token for the service, a token for the form, a rate limit | **built** | `b2a71e4` |
 | D3 | The local-first compose bundle (the plan's shape 3) | **built** | `d54534b` |
-| F3 | The a11y gate covers the published document | **built** | pending |
+| F3 | The a11y gate covers the published document | **built** | `e023aff` |
+| C2 | The conformance corpus (a data file, boundaries + false cases) | **built** | `5913e7b` |
+| D4 | The runtime image carries only the production dependency tree | **built** | `92c2ba0` |
 
 **Shape 2 — a hosted studio with accounts and a database — remains
 deliberately unstarted.** It is a product, not a feature, and
 multi-tenancy was deferred by the operator.
+
+**What D.5, D3, F3, C2 and D4 established, beyond the plan's own
+claims:**
+
+- **An anonymous POST endpoint needs a token and a rate limit.** The
+  plan listed both in D.5 and neither shipped in D, and
+  `GET /api/submissions` returned every submission to anyone. There
+  are now **two** tokens, and they are different things: the
+  **service's** token guards the service's state and never travels to
+  the person filling in a form; a **form's** token says "only people
+  with this link" and travels in the published document's action URL,
+  which is the one place a static document can carry a value.
+- **A gate that overwrites what it scans proves nothing.** The
+  published-document gate publishes the form before scanning, so it
+  was scanning a pristine document and every mutation escaped. The
+  gate grew a `--no-publish` flag so it can scan what is actually
+  published.
+- **A conformance claim needs a CORPUS, not a sample.** One data
+  point per operator proves the happy path and nothing else. The
+  corpus adds the false case for every operator, the boundary rows
+  (`>` at the bound, `>=` at the bound), the absent field and the
+  coercion — and it found a real gap: a `!=` inside a combination
+  reaches the JSON Logic path, and nothing tested that path.
+- **`npm ci --omit=dev` does NOT omit the dev tree.** `npm ci`
+  installs what the LOCK FILE records; `--omit=dev` only prunes when
+  the tree is rebuilt. npm 10 installed all 326 locked packages, so
+  the image shipped the whole test toolchain. The runtime stage now
+  installs from `package.json` with the devDependencies removed and
+  no lock — **one** package — while the build stage keeps the lock.
+- **A bundle's VOLUMES are the load-bearing detail, not the image.**
+  The image can be perfect and the bundle still lose your data.
 
 **What C, D and F established, beyond the plan's own claims:**
 
