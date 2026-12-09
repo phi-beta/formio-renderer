@@ -1,0 +1,208 @@
+{
+  "$comment": [
+    "The conformance corpus.",
+    "",
+    "Each case is a condition this library can WRITE, a set of data,",
+    "and what form.io's own evaluator says about it. The corpus is the",
+    "evidence behind the compatibility claim: form.io is the oracle, and",
+    "this file says what the oracle must answer.",
+    "",
+    "The cases cover the truth table, not just the happy path. An",
+    "operator is only conformant if it agrees with form.io when the",
+    "condition is TRUE and when it is FALSE - a case that only tests",
+    "the true answer proves that the condition is not always false.",
+    "",
+    "`expect` is what form.io's evaluator must return. `alsoFalse` is",
+    "the data that must NOT satisfy the condition; it is asserted",
+    "separately, because a condition that is always true passes a",
+    "single true-case test.",
+    "",
+    "The boundaries are the interesting rows: `>` at the value, `>=` at",
+    "the value, `==` against a NUMBER where form.io coerces to string,",
+    "and a field that is absent entirely."
+  ],
+  "cases": [
+    {
+      "name": "equals - a string matches",
+      "condition": { "field": "role", "operator": "==", "value": "business" },
+      "data": { "role": "business" },
+      "expect": true,
+      "alsoFalse": { "role": "personal" }
+    },
+    {
+      "name": "equals - a string does not match",
+      "condition": { "field": "role", "operator": "==", "value": "business" },
+      "data": { "role": "personal" },
+      "expect": false
+    },
+    {
+      "name": "equals - a number against a string value",
+      "condition": { "field": "age", "operator": "==", "value": 18 },
+      "data": { "age": 18 },
+      "expect": true,
+      "alsoFalse": { "age": 19 }
+    },
+    {
+      "name": "equals - a number against a STRING value, which form.io coerces",
+      "condition": { "field": "age", "operator": "==", "value": "18" },
+      "data": { "age": 18 },
+      "expect": true,
+      "$comment": "form.io's simple conditional compares with String(condition.eq), so a numeric 18 and a string '18' are the same comparison. Our writer must not silently disagree."
+    },
+    {
+      "name": "does not equal - the value differs",
+      "condition": { "field": "role", "operator": "!=", "value": "business" },
+      "data": { "role": "personal" },
+      "expect": true,
+      "alsoFalse": { "role": "business" }
+    },
+    {
+      "name": "does not equal - the value matches",
+      "condition": { "field": "role", "operator": "!=", "value": "business" },
+      "data": { "role": "business" },
+      "expect": false
+    },
+    {
+      "name": "greater than - above the bound",
+      "condition": { "field": "age", "operator": ">", "value": 18 },
+      "data": { "age": 21 },
+      "expect": true,
+      "alsoFalse": { "age": 18 }
+    },
+    {
+      "name": "greater than - AT the bound, which is not greater",
+      "condition": { "field": "age", "operator": ">", "value": 18 },
+      "data": { "age": 18 },
+      "expect": false
+    },
+    {
+      "name": "at least - AT the bound, which is at least",
+      "condition": { "field": "age", "operator": ">=", "value": 18 },
+      "data": { "age": 18 },
+      "expect": true,
+      "alsoFalse": { "age": 17 }
+    },
+    {
+      "name": "at least - above the bound",
+      "condition": { "field": "age", "operator": ">=", "value": 18 },
+      "data": { "age": 19 },
+      "expect": true
+    },
+    {
+      "name": "less than - below the bound",
+      "condition": { "field": "age", "operator": "<", "value": 65 },
+      "data": { "age": 40 },
+      "expect": true,
+      "alsoFalse": { "age": 65 }
+    },
+    {
+      "name": "less than - AT the bound, which is not less",
+      "condition": { "field": "age", "operator": "<", "value": 65 },
+      "data": { "age": 65 },
+      "expect": false
+    },
+    {
+      "name": "at most - AT the bound, which is at most",
+      "condition": { "field": "age", "operator": "<=", "value": 65 },
+      "data": { "age": 65 },
+      "expect": true,
+      "alsoFalse": { "age": 66 }
+    },
+    {
+      "name": "at most - below the bound",
+      "condition": { "field": "age", "operator": "<=", "value": 65 },
+      "data": { "age": 64 },
+      "expect": true
+    },
+    {
+      "name": "is filled in - a value is there",
+      "condition": { "field": "email", "operator": "truthy" },
+      "data": { "email": "a@example.com" },
+      "expect": true,
+      "alsoFalse": { "email": "" }
+    },
+    {
+      "name": "is filled in - the field is ABSENT entirely",
+      "condition": { "field": "email", "operator": "truthy" },
+      "data": {},
+      "expect": false
+    },
+    {
+      "name": "is empty - an empty string",
+      "condition": { "field": "email", "operator": "falsy" },
+      "data": { "email": "" },
+      "expect": true,
+      "alsoFalse": { "email": "a@example.com" }
+    },
+    {
+      "name": "is empty - the field is ABSENT entirely",
+      "condition": { "field": "email", "operator": "falsy" },
+      "data": {},
+      "expect": true
+    },
+    {
+      "name": "equals - the field is ABSENT entirely",
+      "condition": { "field": "role", "operator": "==", "value": "business" },
+      "data": {},
+      "expect": false
+    },
+    {
+      "name": "equals - the value is an empty string",
+      "condition": { "field": "role", "operator": "==", "value": "" },
+      "data": { "role": "" },
+      "expect": true
+    }
+  ],
+  "combinations": [
+    {
+      "name": "two conditions - both hold",
+      "conditions": [
+        { "field": "role", "operator": "==", "value": "business" },
+        { "field": "age", "operator": ">=", "value": 18 }
+      ],
+      "data": { "role": "business", "age": 20 },
+      "expect": true,
+      "alsoFalse": [
+        { "role": "personal", "age": 20 },
+        { "role": "business", "age": 12 }
+      ]
+    },
+    {
+      "name": "two conditions - neither holds",
+      "conditions": [
+        { "field": "role", "operator": "==", "value": "business" },
+        { "field": "age", "operator": ">=", "value": 18 }
+      ],
+      "data": { "role": "personal", "age": 12 },
+      "expect": false
+    },
+    {
+      "name": "two conditions - one of them is a negation",
+      "$comment": "The single-condition '!=' goes to the SIMPLE form, but a '!=' inside a combination goes to JSON Logic. Both paths have to agree with form.io.",
+      "conditions": [
+        { "field": "role", "operator": "!=", "value": "blocked" },
+        { "field": "age", "operator": ">=", "value": 18 }
+      ],
+      "data": { "role": "business", "age": 20 },
+      "expect": true,
+      "alsoFalse": [
+        { "role": "blocked", "age": 20 },
+        { "role": "business", "age": 12 }
+      ]
+    },
+    {
+      "name": "three conditions - all hold",
+      "conditions": [
+        { "field": "role", "operator": "==", "value": "business" },
+        { "field": "age", "operator": ">=", "value": 18 },
+        { "field": "email", "operator": "truthy" }
+      ],
+      "data": { "role": "business", "age": 20, "email": "a@example.com" },
+      "expect": true,
+      "alsoFalse": [
+        { "role": "business", "age": 20, "email": "" },
+        { "role": "personal", "age": 20, "email": "a@example.com" }
+      ]
+    }
+  ]
+}

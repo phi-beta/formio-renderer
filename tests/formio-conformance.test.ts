@@ -18,7 +18,7 @@
  * either - but what it WRITES must be the form form.io reads.
  */
 
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { buildSchemaFromSpec } from '../src/core/authoring/authoring.js';
 import {
@@ -27,54 +27,8 @@ import {
 } from '../src/core/conditional/evaluate.js';
 import type { ConditionSpec } from '../src/core/authoring/spec.js';
 
-beforeAll(() => {
-  // jsdom does not implement matchMedia, and formiojs uses it.
-  if (typeof window !== 'undefined' && !window.matchMedia) {
-    (window as unknown as { matchMedia: unknown }).matchMedia = (query: string) => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addListener: () => undefined,
-      removeListener: () => undefined,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      dispatchEvent: () => false,
-    });
-  }
-});
+import { evaluators } from './helpers/formio-evaluators.js';
 
-/** The form.io evaluators, loaded lazily. */
-interface FormioEvaluators {
-  checkSimpleConditional: (
-    component: unknown,
-    condition: unknown,
-    row: unknown,
-    data: unknown,
-    instance: unknown,
-  ) => boolean;
-  checkJsonConditional: (
-    component: unknown,
-    json: unknown,
-    row: unknown,
-    data: unknown,
-    form: unknown,
-    onError: boolean,
-  ) => boolean;
-}
-
-let formio: FormioEvaluators | undefined;
-
-async function evaluators(): Promise<FormioEvaluators> {
-  if (formio) return formio;
-  const module = (await import('formiojs')) as unknown as {
-    Utils: Record<string, unknown>;
-  };
-  formio = {
-    checkSimpleConditional: module.Utils['checkSimpleConditional'] as never,
-    checkJsonConditional: module.Utils['checkJsonConditional'] as never,
-  };
-  return formio;
-}
 
 /** A component, for form.io's evaluators. */
 const COMPONENT = { key: 'probe', type: 'textfield', input: true };
