@@ -239,6 +239,26 @@ that opens with "First Name is required" before anyone has typed anything
 reads as broken rather than ready — the errors appear once there is a
 submission to complain about.
 
+### Run the service
+
+The service hosts the studio, serves published forms, and receives what
+they post. It is a plain Node `http` server with no framework and no
+runtime dependency of its own.
+
+```bash
+npm run build:lib     # the library and the server
+npm run serve         # http://127.0.0.1:8080
+```
+
+The studio's publish panel writes a form to the service's published
+directory and gives back a link. The published form is a STATIC
+document: it needs no JavaScript to be filled in and submitted, so it
+works anywhere a file is served.
+
+Submissions land in the store, which is append-only and carries a
+namespace so a multi-tenant service can be added later without
+changing the shape of the data.
+
 ### Export a standalone form
 
 ```bash
@@ -478,8 +498,9 @@ npm run typecheck
 npm run build      # type declarations + library build
 ```
 
-The demo playground has three samples: a single-page form, a wizard, and a
-conditional form.
+The demo playground has four samples: a single-page form, a wizard, a
+conditional form, and one carrying the three inputs whose value is not a
+string (a file, a signature and a survey).
 
 ### Verification scripts
 
@@ -490,6 +511,7 @@ conditional form.
 | `scripts/publish-form.mjs` | produces the published document |
 | `scripts/publish-check.py` | the published document works in a real browser (10-11 checks) |
 | `scripts/a11y-standalone-scan.py` | axe-core finds no violations (2/2 clean) |
+| `scripts/a11y-live-scan.py` | axe-core finds no violations in the React renderer or the studio (8/8 clean) |
 | `tests/stylesheet.test.ts` | The stylesheets style the classes the renderer emits, and resolve every custom property they reference |
 
 ### The styling contract

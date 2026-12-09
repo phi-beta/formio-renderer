@@ -14,10 +14,40 @@
 | A2 | The bundled catalogue (306 theme-modes, generated) | **built** | `0647a9d` |
 | A3 | The studio's catalogue picker (brand / mode / family / swatch) | **built** | `d755963` |
 | A3a | A chosen theme actually changes the form | **built** | `3a26af7` |
-| A4 | User templates as overrides on a catalogue theme | not started | — |
-| B | Freeform authoring polish | not started | — |
-| C | Form.io conformance evidence | not started | — |
-| D | The server | not started | — |
+| A4 | User templates as overrides on a catalogue theme | **built** | `78a93c8` |
+| B1 | Sections in the authoring spec | **built** | `3a26af7` |
+| B2 | All 19 renderable types offered | **built** | `3a26af7` |
+| B3 | The condition builder emits form.io's `jsonLogic` | **built** | `ed9fd26` |
+| B4 | Per-field capability | **built** | `3a26af7` |
+| C | Form.io conformance evidence (13 differential tests against `formiojs`) | **built** | `ed9fd26` |
+| D | The server: static publishing + the submission endpoint | **built** | `a5b87ee` |
+| E | Publish from the studio (the publish panel) | **built** | `a5b87ee` |
+| F1 | The a11y gate covers the React renderer and the studio | **built** | `ed01717` |
+| F2 | `file`, `signature` and `survey` render | **built** | `0122ec5` |
+
+**What C, D and F established, beyond the plan's own claims:**
+
+- Form.io's **JSON Logic context is `{ data, row, form }`**, so a variable
+  must be written `{ var: 'data.field' }` — a bare `{ var: 'field' }`
+  evaluates to false. Our reader is deliberately more forgiving than
+  form.io's, which is fine for reading, but the **writer** has to match
+  form.io or the compatibility claim is false.
+- Form.io's **"simple" conditional form expresses equality only**, and it
+  compares with **string coercion** — so `18` and `'18'` are not
+  interchangeable, and `>`/`>=`/`<`/`<=` must use the JSON Logic form.
+- The conformance test is **proved non-vacuous by mutation**: reverting
+  either builder fix turns it red.
+- The service is **plain Node `http`** — no framework, no new runtime
+  dependency. The published form is a static document that submits with
+  **JavaScript off**, and the round trip is proved in a real browser.
+- A **survey carries two lists** — `values` (the options) and
+  `questions` (the questions) — with the same shape, so reading one from
+  the other produces a plausible survey that asks the wrong questions.
+  The validator had a matching hole: an unanswered survey is `{}`, which
+  is truthy, so a required survey always passed.
+- The a11y gate **found two real heading-order defects** in the studio
+  the moment it covered it, and it now covers `incomplete` results too
+  — which is where axe puts a 1:1 contrast failure.
 
 **What A1–A3 established, beyond the plan's own claims:**
 
