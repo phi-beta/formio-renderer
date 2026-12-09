@@ -20,6 +20,10 @@
     "./react": {
       "types": "./dist/lib/react/index.d.ts",
       "default": "./dist/lib/react/index.js"
+    },
+    "./catalogue": {
+      "types": "./dist/lib/catalogue/index.d.ts",
+      "default": "./dist/lib/catalogue/index.js"
     }
   },
   "files": [
@@ -33,6 +37,7 @@
     "stop": "node scripts/stop.cjs 5196",
     "build": "tsc -p tsconfig.lib.json",
     "build:lib": "tsc -p tsconfig.lib.json",
+    "generate:catalogue": "node scripts/generate-theme-catalogue.mjs",
     "build:demo": "vite build",
     "preview": "vite preview --port 5196 --strictPort --host 127.0.0.1",
     "test": "vitest run",
