@@ -507,3 +507,81 @@ The gate is proven non-vacuous: renaming `.fx-input` back to
 
 **REFLEX for any output with a stylesheet: LOOK at it.** A screenshot is
 a check that a count is not.
+
+---
+
+## Phase 8 - the studio, rendered and made real
+
+The studio had been written, exported and unit-tested since Phase 2 - but
+it had never been RENDERED. There was no entry point for it, no route,
+no demo page: `grep -rn "FormStudio"` outside its own file returned
+nothing. The management web interface existed as a barrel export and a
+test suite.
+
+Wiring it up and LOOKING at it found seven defects that no test could
+have found, because every test asserted on structure and the structure
+was fine.
+
+1. **The studio had no entry point.** `src/studio/FormStudio.tsx` was
+   exported from `src/studio/index.ts` and nothing else. There is now
+   `studio.html` and `examples/studio-demo.tsx`, so the studio is a
+   second page beside the renderer demo.
+
+2. **The presentation panel was in the WRONG COLUMN.** The layout is a
+   three-column grid - list, editor, presentation - but the aside was a
+   child of `<main>` rather than a sibling of it, so it landed in
+   column 2, BELOW the editor. The DOM structure and the CSS disagreed,
+   and nothing said so.
+
+3. **The whole studio rendered unstyled.** The `--fx-*` custom
+   properties were defined only on `.fx-form`. The studio's authoring
+   chrome uses `.fx-input` and `.fx-button` - the same class names the
+   form does - but outside a `.fx-form` scope every token was
+   UNDEFINED, so every declaration that referenced one was invalid and
+   silently dropped. The Name field had no border, the buttons had no
+   spacing. The tokens are now published on `:root`.
+
+4. **An empty editor reported a JSON error.** `validatePastedSchema('')`
+   is right that `''` is not valid JSON, but reporting that to someone
+   who has not typed anything yet reads as a mistake in the tool.
+
+5. **A pasted schema was not enough to save it.** The Name field was a
+   separate manual input and the Save button stayed disabled until it
+   was filled - even though a pasted Form.io schema carries its own
+   `name` and `title`. The name is now read from the schema.
+
+6. **The page-template preview was a fragment, not a document.** It
+   rendered the template's output into a sandboxed iframe with NO
+   stylesheet, so the author saw the template's structure but not how it
+   would actually look. The preview is now a complete document carrying
+   the published document's own stylesheet.
+
+7. **The published document had the same undefined-token defect.** Its
+   stylesheet referenced `--fx-border`, `--fx-surface` and the rest, but
+   nothing defined them unless the form carried a theme of its own. A
+   rule that references an undefined custom property is not an error -
+   the declaration is simply DROPPED - so a document could carry a full
+   stylesheet and still render unstyled. The defaults now come from the
+   theme module's own `NEUTRAL` tokens, and a theme still wins because
+   its `:root` block comes last.
+
+The same class of defect appeared three times, in three places, and each
+time the stylesheet was fine - the TOKENS were missing. That is the
+shape to remember: **a rule that references an undefined custom property
+is not an error, it is a silent deletion.**
+
+### The gate
+
+`tests/stylesheet.test.ts` now asserts, for the studio stylesheet, the
+published document and the standalone export:
+
+- every class the renderer emits has a rule;
+- every NON-MODIFIER class has a rule that applies UNCONDITIONALLY;
+- every custom property the stylesheet references is DEFINED somewhere.
+
+The last one is the new guard. It is proven non-vacuous: removing the
+defaults from the publish stylesheet turns TWO tests red and names all
+twelve undefined tokens.
+
+**REFLEX: a stylesheet is not a file of rules, it is a file of rules
+AND the values they reference. Check the values.**

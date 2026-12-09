@@ -158,7 +158,15 @@ const NOETRONIQ_HIGH_CONTRAST: ThemeTokens = {
  * For consumers with no brand. It is deliberately neutral rather than
  * branded: it should not imply a brand identity it does not have.
  */
-const NEUTRAL: ThemeTokens = {
+/**
+ * The unbranded default tokens.
+ *
+ * A form with no theme of its own still has to look right, so these
+ * are the values the stylesheets fall back to. They are deliberately
+ * neutral rather than branded: they should not imply a brand identity
+ * they do not have.
+ */
+export const NEUTRAL: ThemeTokens = {
   ...SHARED,
   background: '#f7f8fa',
   surface: '#ffffff',

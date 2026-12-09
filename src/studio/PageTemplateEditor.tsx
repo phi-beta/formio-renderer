@@ -20,8 +20,24 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { renderForm } from '../core/template/render-form.js';
+import { previewDocument } from '../core/publish/publish.js';
 import { resolvePageTemplate, PAGE_TEMPLATES } from '../core/template/page-templates.js';
 import type { FormDefinition } from '../core/registry/registry.js';
+
+/**
+ * The title to put on the preview document.
+ *
+ * The preview is showing the author's page template, so the title comes
+ * from the SCHEMA - the same source the published document reads it
+ * from, so the preview's heading matches what will be published.
+ */
+function previewTitle(schema: unknown): string {
+  if (typeof schema === 'object' && schema !== null) {
+    const title = (schema as { title?: unknown }).title;
+    if (typeof title === 'string' && title.length > 0) return title;
+  }
+  return 'Preview';
+}
 
 /** Props for the page template editor. */
 export interface PageTemplateEditorProps {
@@ -56,7 +72,14 @@ export function PageTemplateEditor({
         template: source,
         idPrefix,
       });
-      return { html: result.html, unsupported: result.unsupported, error: undefined };
+      // The preview is a DOCUMENT, not a fragment: a fragment carries no
+      // stylesheet, so the author would see the template's structure
+      // but not how it would actually look.
+      return {
+        html: previewDocument(result.html, previewTitle(form.schema)),
+        unsupported: result.unsupported,
+        error: undefined,
+      };
     } catch (error) {
       return {
         html: '',

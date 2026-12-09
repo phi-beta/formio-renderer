@@ -53,6 +53,43 @@ a server can validate without pulling React in.
 
 ## Usage
 
+### The studio — the management web interface
+
+The studio is a **separate surface** from the renderer. The renderer shows a
+form to someone filling it in; the studio shows the *authoring* controls to
+someone managing the forms. A rendered form carries no governance controls
+at all.
+
+```bash
+npm run dev            # http://127.0.0.1:5196/
+```
+
+| Page | What it is |
+|---|---|
+| `/` | The renderer demo — what a form looks like to a person filling it in |
+| `/studio.html` | **The studio** — the management interface |
+
+The studio manages **multiple forms, each in its own JSON**:
+
+- **Form list** — every registered form, with its delete control.
+- **Paste JSON** — upload a Form.io schema. The form's name and title are
+  read from the schema, so a complete schema is enough to save it.
+- **Freeform** — author a schema from field descriptions.
+- **Generate with AI** — the LLM path. The model and client are *injected
+  by the caller*; the studio never holds a credential.
+- **Presentation** — the theme picker and the page-template editor, with a
+  live preview rendered through the same engine the published document
+  uses.
+- **Preview** — the form as it will look, rendered by the same `FormRenderer`
+  the end-user surface uses.
+
+Forms persist in `localStorage` through the registry's small async `store`
+seam, so a different persistence backend (a server, IndexedDB) can be
+dropped in without touching the studio.
+
+The published-document path (`scripts/publish-form.mjs`) is **CLI-only** at
+present — it is not yet wired into the studio.
+
 ### Render a form
 
 ```tsx
@@ -425,7 +462,7 @@ conditional form.
 | `scripts/publish-form.mjs` | produces the published document |
 | `scripts/publish-check.py` | the published document works in a real browser (10-11 checks) |
 | `scripts/a11y-standalone-scan.py` | axe-core finds no violations (2/2 clean) |
-| `tests/stylesheet.test.ts` | The stylesheets style the classes the renderer emits |
+| `tests/stylesheet.test.ts` | The stylesheets style the classes the renderer emits, and resolve every custom property they reference |
 
 ### The styling contract
 

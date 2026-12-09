@@ -22,8 +22,19 @@
 /*
  * The form's own defaults. A form rendered WITHOUT a template still looks
  * right, because these are the fallback values for every custom property.
+ *
+ * They are published on :root, not on .fx-form, because the STUDIO's
+ * authoring chrome uses the same .fx-input / .fx-button / .fx-label
+ * classes a rendered form does. When the tokens lived only on .fx-form,
+ * every declaration in the studio that referenced one was invalid and
+ * silently dropped - which left the studio's inputs borderless, its
+ * buttons unstyled and its spacing collapsed. The browser does not warn
+ * about an invalid declaration; the rule simply does not apply.
+ *
+ * A theme still overrides the tokens on .fx-form, so a themed form is
+ * unaffected: it is a MORE SPECIFIC binding of the same properties.
  */
-.fx-form {
+:root {
   --fx-background: #f7f8fa;
   --fx-surface: #ffffff;
   --fx-surface-subtle: #f1f3f6;
@@ -72,7 +83,9 @@
   --fx-template-density: comfortable;
   --fx-template-label-placement: above;
   --fx-template-action-placement: right;
+}
 
+.fx-form {
   box-sizing: border-box;
   color: var(--fx-text);
   font-family: var(--fx-font);
@@ -231,6 +244,90 @@
   accent-color: var(--fx-accent);
 }
 
+/*
+ * The remaining control types the React renderer emits.
+ *
+ * These were missing because the studio's own preview only ever
+ * rendered a text field, an email field and a checkbox - so the classes
+ * for a select, a radio group or a choice list never appeared in a
+ * screenshot and nothing noticed they had no rules.
+ */
+.fx-select {
+  appearance: none;
+  padding-right: var(--fx-space-5);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - (var(--fx-space-3) + 4px)) center,
+    calc(100% - var(--fx-space-3)) center;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.fx-choice,
+.fx-radio {
+  display: flex;
+  align-items: center;
+  gap: var(--fx-space-2);
+  min-height: var(--fx-target-touch-min);
+  cursor: pointer;
+}
+
+.fx-choice input,
+.fx-radio input {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  flex: none;
+  accent-color: var(--fx-accent);
+}
+
+.fx-choice-label,
+.fx-label--inline {
+  cursor: pointer;
+}
+
+.fx-required {
+  color: var(--fx-danger);
+  font-weight: 700;
+  margin-inline-start: 0.15em;
+}
+
+.fx-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.fx-unsupported {
+  padding: var(--fx-space-3);
+  border: 1px dashed var(--fx-border-strong);
+  border-radius: var(--fx-radius-sm);
+  color: var(--fx-text-muted);
+  font-size: 0.875rem;
+}
+
+/* The error region is NOT a list - see the note in render-field.ts. */
+.fx-error,
+.fx-errors {
+  margin: 0;
+  color: var(--fx-danger);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.fx-field--invalid .fx-input,
+.fx-field--invalid .fx-select,
+.fx-field--invalid .fx-textarea {
+  border-color: var(--fx-danger);
+}
+
 .fx-field__error {
   margin: 0;
   font-size: 0.8125rem;
@@ -384,7 +481,7 @@
 }
 
 .fx-studio__subtitle {
-  margin: var(--space-2, 4px) 0 0;
+  margin: var(--fx-space-2, 4px) 0 0;
   font-size: 0.875rem;
   color: #59616e;
 }

@@ -207,60 +207,72 @@ export function FormStudio({
               />
             ) : null}
           </div>
-
-          <div className="fx-studio__aside">
-            <div className="fx-studio__aside-head">
-              <h2 className="fx-studio__aside-title">Presentation</h2>
-              <button
-                type="button"
-                className="fx-disclosure"
-                aria-expanded={previewOpen}
-                aria-controls="fx-studio-preview"
-                onClick={() => setPreviewOpen((open) => !open)}
-              >
-                {previewOpen ? 'Hide preview' : 'Show preview'}
-              </button>
-            </div>
-
-            {selected ? (
-              <>
-                <TemplatePicker
-                  form={selected}
-                  templates={templates}
-                  onChange={(templateId) => {
-                    void registry.update(selected.id, { templateId });
-                  }}
-                />
-
-                {/*
-                  The page template is a DIFFERENT thing from the visual
-                  template: it lays out the page around the form rather
-                  than choosing the design tokens. It lives in the
-                  studio's aside because it is authoring chrome - a
-                  published form carries neither.
-                */}
-                <PageTemplateEditor
-                  form={selected}
-                  onChange={(pageTemplate) => {
-                    void registry.update(selected.id, { pageTemplate });
-                  }}
-                />
-              </>
-            ) : null}
-
-            <div id="fx-studio-preview" hidden={!previewOpen}>
-              {selected ? (
-                <PreviewPane
-                  form={selected}
-                  templates={templates}
-                  {...(onSubmit ? { onSubmit: (data: Record<string, unknown>) => onSubmit(selected, data) } : {})}
-                />
-              ) : (
-                <p className="fx-studio__empty">Save a form to see its preview.</p>
-              )}
-            </div>
-          </div>
         </main>
+
+        {/*
+          The aside is a SIBLING of <main>, not a child of it.
+
+          The layout is a three-column grid: list, editor, presentation.
+          When the aside sits inside <main> it becomes the second grid
+          item, so it renders in the MIDDLE column underneath the
+          editor - the presentation panel lands under the form it
+          presents, and the third column stays empty.
+
+          The DOM structure and the grid have to agree, and the grid is
+          the one that was designed for the layout.
+        */}
+        <aside className="fx-studio__aside">
+          <div className="fx-studio__aside-head">
+            <h2 className="fx-studio__aside-title">Presentation</h2>
+            <button
+              type="button"
+              className="fx-disclosure"
+              aria-expanded={previewOpen}
+              aria-controls="fx-studio-preview"
+              onClick={() => setPreviewOpen((open) => !open)}
+            >
+              {previewOpen ? 'Hide preview' : 'Show preview'}
+            </button>
+          </div>
+
+          {selected ? (
+            <>
+              <TemplatePicker
+                form={selected}
+                templates={templates}
+                onChange={(templateId) => {
+                  void registry.update(selected.id, { templateId });
+                }}
+              />
+
+              {/*
+                The page template is a DIFFERENT thing from the visual
+                template: it lays out the page around the form rather
+                than choosing the design tokens. It lives in the
+                studio's aside because it is authoring chrome - a
+                published form carries neither.
+              */}
+              <PageTemplateEditor
+                form={selected}
+                onChange={(pageTemplate) => {
+                  void registry.update(selected.id, { pageTemplate });
+                }}
+              />
+            </>
+          ) : null}
+
+          <div id="fx-studio-preview" hidden={!previewOpen}>
+            {selected ? (
+              <PreviewPane
+                form={selected}
+                templates={templates}
+                {...(onSubmit ? { onSubmit: (data: Record<string, unknown>) => onSubmit(selected, data) } : {})}
+              />
+            ) : (
+              <p className="fx-studio__empty">Save a form to see its preview.</p>
+            )}
+          </div>
+        </aside>
       </div>
 
       {dirty ? (

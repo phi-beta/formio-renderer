@@ -234,6 +234,21 @@ body {
  * styles.
  */
 .fx-field { margin-bottom: 1.1rem; }
+/*
+ * The page template's own layout.
+ *
+ * These classes come from the shared page templates, which the export
+ * uses for a wizard form's pages. Neither stylesheet covered them, so a
+ * wizard page rendered with no header rule and no body rule - the
+ * layout simply did not exist.
+ */
+.fx-page { margin: 0; }
+.fx-page__header { margin: 0 0 1.25rem; }
+.fx-page__title { font-size: 1.5rem; margin: 0 0 0.35rem; }
+.fx-page__subtitle { font-size: 1.15rem; margin: 0 0 1rem; }
+.fx-page__body { margin: 0; }
+.fx-page__slot { margin: 0; }
+.fx-page__progress { margin: 0 0 1rem; color: var(--fx-fg-muted); font-size: 0.875rem; }
 .fx-label { display: block; font-weight: 600; margin-bottom: 0.3rem; }
 .fx-required { color: var(--fx-error); margin-left: 0.15rem; }
 .fx-input {

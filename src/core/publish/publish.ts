@@ -27,6 +27,7 @@ import { renderForm, renderFormWithValidation } from '../template/render-form.js
 import { resolvePageTemplate, resolvePageTemplateForForm } from '../template/page-templates.js';
 import { escapeForHtml } from '../template/engine.js';
 import { THEME_VARIABLES } from '../theme/theme.js';
+import { NEUTRAL } from '../theme/templates.js';
 import type { ValidationIssue } from '../validation/validate.js';
 import type { ThemeTokens } from '../theme/theme.js';
 
@@ -228,8 +229,31 @@ body {
   font: var(--fx-font-size, 16px)/var(--fx-line-height, 1.55) var(--fx-font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
 }
 .fx-standalone { max-width: 44rem; margin: 0 auto; }
-.fx-page__title { font-size: 1.5rem; margin: 0 0 1.25rem; }
-.fx-page__slot, .fx-field { margin-bottom: 1.1rem; }
+/*
+ * The page template's own layout.
+ *
+ * These classes come from the shared page templates, which both the
+ * standalone export and the published document use. Neither stylesheet
+ * covered them, so a wizard page rendered with no header rule and no
+ * body rule - the layout simply did not exist.
+ */
+.fx-page { margin: 0; }
+.fx-page__header { margin: 0 0 1.25rem; }
+.fx-page__title { font-size: 1.5rem; margin: 0 0 0.35rem; }
+.fx-page__subtitle { font-size: 1.15rem; margin: 0 0 1rem; }
+.fx-page__body { margin: 0; }
+.fx-page__slot { margin: 0; }
+.fx-page__progress { margin: 0 0 1rem; color: var(--fx-text-muted); font-size: 0.875rem; }
+/*
+ * A multi-page form publishes as one document with one SECTION per
+ * page. The section is what separates them visually - without a rule
+ * for it, two consecutive pages run together and the reader cannot tell
+ * where one ends and the next begins.
+ */
+.fx-page__section { margin: 0 0 2.5rem; }
+.fx-page__section:last-child { margin-bottom: 0; }
+.fx-page__form { margin: 0; }
+.fx-field { margin-bottom: 1.1rem; }
 .fx-label { display: block; font-weight: 600; margin-bottom: 0.3rem; }
 .fx-required { color: var(--fx-danger); margin-left: 0.15rem; }
 .fx-input {
@@ -268,22 +292,76 @@ body {
 `;
 
 /**
- * The theme's CSS variables.
+ * The CSS custom properties a document carries.
  *
- * @param theme - The resolved theme tokens. Defaults are used when
- *   no theme is supplied.
+ * The DEFAULTS come first, then the theme's own values on top of them.
+ * A document with no theme still has to look right - the tokens its
+ * stylesheet references must resolve - and a document with a theme has
+ * that theme's values win.
+ *
+ * The order matters: both blocks are `:root`, so the later one wins on
+ * equal specificity.
  */
 function themeCss(theme: ThemeTokens | undefined): string {
-  if (!theme) return ':root {\n}';
+  const defaults = (NEUTRAL as unknown as Record<string, unknown>);
   const lines: string[] = [];
   // The CSS variable names come from the theme module's own map, so a
   // document's variables are the SAME names the React renderer
   // writes. A consumer that styles one styles the other.
   for (const [token, variable] of Object.entries(THEME_VARIABLES)) {
-    const value = (theme as unknown as Record<string, unknown>)[token];
+    const value = defaults[token];
     if (typeof value === 'string') lines.push(`  ${variable}: ${value};`);
   }
-  return `:root {\n${lines.join('\n')}\n}`;
+  const base = `:root {\n${lines.join('\n')}\n}`;
+
+  if (!theme) return base;
+  const themed: string[] = [];
+  for (const [token, variable] of Object.entries(THEME_VARIABLES)) {
+    const value = (theme as unknown as Record<string, unknown>)[token];
+    if (typeof value === 'string') themed.push(`  ${variable}: ${value};`);
+  }
+  return `${base}\n:root {\n${themed.join('\n')}\n}`;
+}
+
+/**
+ * Wraps a rendered fragment in a complete, styled document.
+ *
+ * The studio's page-template preview renders a FRAGMENT - the output of
+ * the template engine - and puts it in a sandboxed iframe. A fragment
+ * carries no stylesheet, so the author saw the template's structure
+ * but not how it would actually look: the preview was a structural
+ * diagram, not a preview.
+ *
+ * This wraps the fragment in the SAME stylesheet the published
+ * document uses, so the preview shows the truth.
+ *
+ * @param fragment - The rendered form fragment.
+ * @param title - The document title.
+ * @param theme - The resolved theme tokens, if the form has one.
+ */
+export function previewDocument(
+  fragment: string,
+  title: string,
+  theme?: ThemeTokens,
+): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${escapeForHtml(title)}</title>
+    <link rel="icon" href="data:," />
+    <style>
+${themeCss(theme)}
+${DOCUMENT_CSS}
+    </style>
+  </head>
+  <body>
+    <main class="fx-standalone">
+${fragment}
+    </main>
+  </body>
+</html>`;
 }
 
 /**

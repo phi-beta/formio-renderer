@@ -49,6 +49,48 @@ export interface AuthoringResult {
 /* ------------------------------------------------------------------ paste */
 
 /**
+ * The form's display name, taken from a schema the user pasted.
+ *
+ * A Form.io schema carries `title` ("Race Registration") and `name`
+ * ("raceRegistration"). The `name` is the one that identifies the form
+ * in a registry, so it is preferred; `title` is the fallback, and it is
+ * slugified so a display title with spaces still yields a usable name.
+ *
+ * Returns `undefined` for text that is not JSON, or for a JSON
+ * document with neither field - the caller then leaves the field alone
+ * rather than filling it with something invented.
+ */
+export function nameFromSchema(input: string): string | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(input);
+  } catch {
+    return undefined;
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return undefined;
+  }
+
+  const record = parsed as Record<string, unknown>;
+
+  const name = record['name'];
+  if (typeof name === 'string' && name.trim()) return name.trim();
+
+  const title = record['title'];
+  if (typeof title === 'string' && title.trim()) {
+    const slug = title
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    if (slug) return slug;
+  }
+
+  return undefined;
+}
+
+/**
  * Validates a pasted Form.io schema.
  *
  * This is the `paste` path's whole job: take JSON the user pasted, prove it

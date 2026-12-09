@@ -11,7 +11,7 @@
  */
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { validatePastedSchema, type AuthoringIssue } from '../core/authoring/authoring.js';
+import { nameFromSchema, validatePastedSchema, type AuthoringIssue } from '../core/authoring/authoring.js';
 import type { FormDefinition } from '../core/registry/registry.js';
 import type { BUILT_IN_TEMPLATES } from '../core/theme/templates.js';
 
@@ -35,13 +35,39 @@ export function SchemaEditor({ form, onSave, onDirty, templates }: SchemaEditorP
     form ? JSON.stringify(form.schema, null, 2) : '',
   );
 
+  // An EMPTY editor is the starting state, not a mistake.
+  //
+  // The validator is right that '' is not valid JSON - but reporting
+  // that to someone who has not typed anything yet reads as "this is
+  // broken", and it puts an error on screen before the user has done
+  // anything. The issues appear as soon as there is something to
+  // report on.
+  const isEmpty = text.trim().length === 0;
+
   const validation = useMemo(() => validatePastedSchema(text), [text]);
-  const errors = validation.issues.filter((issue) => issue.severity === 'error');
-  const warnings = validation.issues.filter((issue) => issue.severity === 'warning');
+  const shownIssues = isEmpty ? [] : validation.issues;
+  const shownErrors = shownIssues.filter((issue) => issue.severity === 'error');
+  const shownWarnings = shownIssues.filter((issue) => issue.severity === 'warning');
 
   const handleText = (value: string): void => {
     setText(value);
     onDirty(value !== (form ? JSON.stringify(form.schema, null, 2) : ''));
+
+    // A pasted form.io schema carries its OWN name and title. If the
+    // author has not typed one, take it from the schema.
+    //
+    // Without this, pasting a complete, valid form still leaves the
+    // Save button disabled - and the button gives no reason why. The
+    // author is left guessing whether their JSON is wrong when it is
+    // not: the missing thing is the form's NAME, which was in the
+    // document they pasted all along.
+    //
+    // Only fills an EMPTY field. Once the author has typed a name, it
+    // is theirs and we never overwrite it.
+    if (!name.trim()) {
+      const fromSchema = nameFromSchema(value);
+      if (fromSchema) setName(fromSchema);
+    }
   };
 
   const canSave = name.trim().length > 0 && validation.ok;
@@ -83,19 +109,19 @@ export function SchemaEditor({ form, onSave, onDirty, templates }: SchemaEditorP
           value={text}
           onChange={(event) => handleText(event.target.value)}
           placeholder='{ "title": "My form", "type": "form", "display": "form", "components": [ … ] }'
-          aria-describedby={validation.issues.length > 0 ? 'fx-paste-issues' : undefined}
+          aria-describedby={shownIssues.length > 0 ? 'fx-paste-issues' : undefined}
         />
       </label>
 
-      {validation.issues.length > 0 ? (
+      {shownIssues.length > 0 ? (
         <div id="fx-paste-issues" className="fx-issues">
           <h3 className="fx-issues__title">
-            {errors.length > 0 ? `${errors.length} problem${errors.length === 1 ? '' : 's'}` : ''}
-            {errors.length > 0 && warnings.length > 0 ? ', ' : ''}
-            {warnings.length > 0 ? `${warnings.length} warning${warnings.length === 1 ? '' : 's'}` : ''}
+            {shownErrors.length > 0 ? `${shownErrors.length} problem${shownErrors.length === 1 ? '' : 's'}` : ''}
+            {shownErrors.length > 0 && shownWarnings.length > 0 ? ', ' : ''}
+            {shownWarnings.length > 0 ? `${shownWarnings.length} warning${shownWarnings.length === 1 ? '' : 's'}` : ''}
           </h3>
           <ul className="fx-issues__list">
-            {validation.issues.map((issue, index) => (
+            {shownIssues.map((issue, index) => (
               <IssueRow key={`${issue.code}-${index}`} issue={issue} />
             ))}
           </ul>
