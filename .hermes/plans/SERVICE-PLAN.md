@@ -24,6 +24,12 @@
 | E | Publish from the studio (the publish panel) | **built** | `a5b87ee` |
 | F1 | The a11y gate covers the React renderer and the studio | **built** | `ed01717` |
 | F2 | `file`, `signature` and `survey` render | **built** | `0122ec5` |
+| D.5 | The service's security: a token for the service, a token for the form, a rate limit | **built** | `b2a71e4` |
+| D3 | The local-first compose bundle (the plan's shape 3) | **built** | `d54534b` |
+
+**Shape 2 — a hosted studio with accounts and a database — remains
+deliberately unstarted.** It is a product, not a feature, and
+multi-tenancy was deferred by the operator.
 
 **What C, D and F established, beyond the plan's own claims:**
 
@@ -47,6 +53,21 @@
   is truthy, so a required survey always passed.
 - The a11y gate **found two real heading-order defects** in the studio
   the moment it covered it, and it now covers `incomplete` results too
+- **D.5 shipped as nothing.** The plan listed a per-form token, a rate
+  limit and an explicit note; none of it was built. The audit turned
+  up one thing the plan had NOT listed: `GET /api/submissions`
+  returned every submission, unauthenticated, and the publish endpoint
+  let anyone write a file into the published directory. On localhost
+  that is harmless; the moment the host is anything else, both are live.
+- **The security's shape is one asymmetry.** A published form is
+  public — it is a link you share, and the person you shared it with
+  has to be able to fill it in. The SERVICE'S STATE is not public.
+  That is why the submit endpoint does not take the service's token:
+  the service's token is a secret that must never travel to the person
+  filling in a form.
+- The bundle's **volumes are the load-bearing detail**. Without them
+  `docker compose down` takes the submissions with it, and a bundle
+  that loses your data on shutdown is a demo, not a deployment.
   — which is where axe puts a 1:1 contrast failure.
 
 **What A1–A3 established, beyond the plan's own claims:**
