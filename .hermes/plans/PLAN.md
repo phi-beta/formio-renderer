@@ -585,3 +585,105 @@ twelve undefined tokens.
 
 **REFLEX: a stylesheet is not a file of rules, it is a file of rules
 AND the values they reference. Check the values.**
+
+---
+
+## Phase 9 - the samples, and templates that can be managed
+
+Two questions were asked: *shouldn't the samples you generated show up in
+the form studio?* and *where do the templates get management in this
+interface?*
+
+Both were real gaps, and the answers were "no" and "nowhere".
+
+### The samples did not show up
+
+The registry loaded an EMPTY registry. `createLocalStorageStore()` reads
+`localStorage` and returns an empty registry when the key is absent -
+correct behaviour, and the reason the studio looked broken. Nothing in
+`src/` referenced `examples/*.form.json`, so the four schemas the library
+ships were invisible inside the very interface built to manage them.
+
+The fix is at the STORE SEAM, not in the core. `src/core` stays pure and
+portable; it must not know about a filesystem or about `examples/`. The
+seeding is a DEMO concern, so it lives in `examples/studio-seed.ts`:
+
+- the schemas are IMPORTED from the real `examples/*.form.json` files, not
+  copied. A copy would drift the moment a sample changed, and the studio
+  would then seed a form that exists nowhere else - the worst kind of
+  sample, because it looks like the real thing and is not;
+- one form per JSON, which is the "each form in its own JSON" rule the
+  studio is built around;
+- seeding happens ONCE, and only when the registry has never been
+  populated. A person who deletes a sample does not get it back.
+
+That last point needed a marker rather than an emptiness test. "The
+registry is empty" would re-seed after the person deleted everything,
+which is a form of data corruption - the tool would undo their decision
+on the next reload. The marker rides on the store as an OPTIONAL extra
+(`marker` / `setMarker`), because the core `FormStore` interface stays
+tiny: a consumer's REST-backed store has no use for a "have I seeded
+yet" flag, and widening the interface would push that concern into every
+implementation.
+
+### Templates had no management at all
+
+They were compile-time constants with per-form selection only. Two
+different kinds of thing were both called a "template":
+
+- a VISUAL template - a set of design tokens (`BUILT_IN_TEMPLATES`);
+- a PAGE template - a markup source string (`page-templates.ts`).
+
+There was no template registry, no create, no rename, no duplicate, no
+delete. Greps for `templateRegistry`, `TemplateRegistry`, `templateStore`
+and `createTemplate` returned nothing.
+
+Templates are now the studio's second kind of managed record, mirroring
+the form registry's shape:
+
+- `src/core/registry/templates.ts` - the `TemplateDefinition` record, a
+  registry with CRUD, duplication, and a resolution chain that stops a
+  form whose template was deleted from rendering with nothing;
+- `src/core/registry/template-store.ts` - the persistence seam, exactly
+  mirroring the form store;
+- `src/studio/useTemplateRegistry.ts` - the state binding;
+- `src/studio/TemplateManager.tsx` - the management surface: a list of
+  every managed template with rename, duplicate and delete;
+- `src/studio/NewTemplateDialog.tsx` - creating one.
+
+A person who wants to adjust a built-in template DUPLICATES it and edits
+the copy. The copy is theirs, and deleting it does not affect the
+original - which is why the built-ins are badged and the manager says so.
+
+Creating a template from a BASE rather than from 39 colour pickers is the
+other decision that mattered. The token set is large enough that a form
+asking for each one would be unusable, so the dialog copies an existing
+template's tokens and adjusts the handful that carry the identity.
+
+### Two defects the browser found that the tests did not
+
+The seed was first written with the schemas INLINE rather than imported.
+Every unit test passed - the inline schemas were valid - but the seeded
+Race Registration reported "1 problem" in the studio, because the
+hand-written copy carried a `selectable` component that the real sample
+does not have. The unit tests could not see it because they were testing
+the copy, not the sample. **A test that asserts on a hand-written
+duplicate of the thing under test is testing the duplicate.**
+
+The page-template preview looked empty in a full-page screenshot. It was
+not: the preview iframe renders 5 fields and 5 inputs with the real field
+names. The screenshot was the artefact - a full-page capture renders the
+tall aside and puts a short scrolled iframe at the top of a very tall
+canvas. Measuring the frame found the content immediately.
+
+### Verification
+
+- 334 tests / 21 files, typecheck clean.
+- The browser probe drives the WHOLE template loop: create (5 -> 6), rename,
+  duplicate (-> 7), delete (-> 6), and the picker updates each time.
+  Zero console errors.
+- The four samples appear, the preview renders 5 fields, and the selected
+  form reports 0 validation issues.
+
+**REFLEX: a seeded artefact must be IMPORTED, never copied. A copy is
+tested by the tests that assert on the copy, and it drifts silently.**

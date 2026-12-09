@@ -49,12 +49,20 @@ export function createMemoryStore(initial?: FormRegistry): FormStore & { snapsho
 /**
  * A store backed by `localStorage`.
  *
- * The browser storage area throws rather than returning `null` when it is
- * unavailable (private browsing, a quota, a disabled-cookies setting), so
- * every access is guarded. A store that silently loses a form is worse than
- * one that reports it could not save.
+ * The browser storage area throws rather than returning `null` when it
+ * is unavailable (private browsing, a quota, a disabled-cookies
+ * setting), so every access is guarded. A store that silently loses a
+ * form is worse than one that reports it could not save.
+ *
+ * The store also carries an OPTIONAL marker - a separate key for a
+ * "have I done this yet" flag. The core `FormStore` interface does not
+ * require it, because a consumer's REST-backed store has no use for
+ * one; the localStorage store happens to be able to carry one, and a
+ * consumer that wants idempotent seeding uses it.
  */
-export function createLocalStorageStore(key = 'formio-renderer.forms'): FormStore {
+export function createLocalStorageStore(
+  key = 'formio-renderer.forms',
+): FormStore & { marker(key: string): Promise<boolean>; setMarker(key: string): Promise<void> } {
   const area = (): Storage | undefined => {
     try {
       return typeof localStorage === 'undefined' ? undefined : localStorage;
@@ -90,6 +98,19 @@ export function createLocalStorageStore(key = 'formio-renderer.forms'): FormStor
         throw new Error('Local storage is not available, so the forms could not be saved.');
       }
       storage.setItem(key, JSON.stringify(registry, null, 2));
+    },
+    /** Whether a marker has been set. */
+    async marker(markerKey: string): Promise<boolean> {
+      const storage = area();
+      return storage?.getItem(`${key}.${markerKey}`) !== null && storage !== null;
+    },
+    /** Sets a marker. */
+    async setMarker(markerKey: string): Promise<void> {
+      const storage = area();
+      if (!storage) {
+        throw new Error('Local storage is not available, so the marker could not be set.');
+      }
+      storage.setItem(`${key}.${markerKey}`, new Date().toISOString());
     },
   };
 }

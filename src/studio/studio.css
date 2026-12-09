@@ -1022,3 +1022,189 @@
   border: 1px solid #c6cdd6;
   border-radius: 6px;
 }
+
+/*
+ * The template MANAGER.
+ *
+ * The picker chooses a template for a form; the manager manages the
+ * templates themselves. It lives in the studio's aside, above the
+ * picker, because both are authoring chrome - a published form carries
+ * neither.
+ */
+.fx-template-manager {
+  margin: 0 0 var(--fx-space-4, 16px);
+  padding: var(--fx-space-3, 12px) 0 0;
+  border-top: 1px solid var(--fx-border-subtle, #e3e7ed);
+}
+
+.fx-template-manager__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fx-space-2, 8px);
+  margin-bottom: var(--fx-space-1, 4px);
+}
+
+.fx-template-manager__title {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #55606d;
+}
+
+.fx-template-manager__hint {
+  margin: 0 0 var(--fx-space-2, 8px);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #55606d;
+}
+
+.fx-template-manager__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fx-template-manager__item {
+  padding: var(--fx-space-2, 8px) 0;
+  border-top: 1px solid var(--fx-border-subtle, #e3e7ed);
+}
+
+.fx-template-manager__item:first-child {
+  border-top: 0;
+}
+
+.fx-template-manager__row {
+  display: flex;
+  align-items: center;
+  gap: var(--fx-space-2, 8px);
+  flex-wrap: wrap;
+}
+
+.fx-template-manager__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--fx-text, #14181f);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/*
+ * The "Built-in" badge.
+ *
+ * A built-in template came with the library; one a person made did
+ * not. The badge is what tells them apart, and it is what says why
+ * duplicating a built-in is the way to change one.
+ */
+.fx-template-manager__badge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #55606d;
+  background: #eef1f5;
+  border: 1px solid #dde2e9;
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+.fx-template-manager__actions {
+  display: flex;
+  gap: 4px;
+}
+
+.fx-template-manager__rename {
+  display: flex;
+  gap: var(--fx-space-2, 8px);
+  align-items: center;
+}
+
+.fx-template-manager__rename .fx-input {
+  flex: 1 1 auto;
+}
+
+.fx-template-manager__empty {
+  margin: var(--fx-space-2, 8px) 0 0;
+  font-size: 0.8rem;
+  color: #55606d;
+}
+
+/*
+ * The new-template dialog.
+ *
+ * A MODAL, because creating a template is a task the person steps
+ * away from the form list to do. The backdrop is a real overlay, and
+ * the panel is a real panel - the dialog is the one place in the studio
+ * that is genuinely modal, so it is the one place the scrim is heavy
+ * enough to signal that.
+ */
+.fx-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--fx-space-4, 16px);
+  background: rgba(16, 20, 26, 0.55);
+}
+
+.fx-modal__panel {
+  width: min(560px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: var(--fx-space-5, 24px);
+  background: #ffffff;
+  border: 1px solid var(--fx-border, #c6cdd6);
+  border-radius: 8px;
+  box-shadow: 0 18px 48px rgba(16, 20, 26, 0.28);
+}
+
+.fx-modal__title {
+  margin: 0 0 var(--fx-space-4, 16px);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--fx-text, #14181f);
+}
+
+.fx-modal__actions {
+  display: flex;
+  gap: var(--fx-space-2, 8px);
+  margin-top: var(--fx-space-4, 16px);
+}
+
+/*
+ * The colour pickers.
+ *
+ * A colour input needs to be small and square - the browser's own
+ * swatch is the control, so the input should show the swatch and
+ * nothing else.
+ */
+.fx-template-colours {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--fx-space-2, 8px);
+}
+
+.fx-template-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--fx-space-2, 8px);
+}
+
+.fx-input--colour {
+  padding: 2px;
+  height: 36px;
+  cursor: pointer;
+}
+
+.fx-input--small {
+  height: 32px;
+  padding: var(--fx-space-1, 4px) 8px;
+  font-size: 0.85rem;
+}

@@ -12,6 +12,13 @@ export { SchemaEditor, type SchemaEditorProps, IssueRow } from './SchemaEditor.j
 export { FreeformEditor, type FreeformEditorProps } from './FreeformEditor.js';
 export { GeneratePanel, type GeneratePanelProps } from './GeneratePanel.js';
 export { TemplatePicker, type TemplatePickerProps, TemplateSwatch } from './TemplatePicker.js';
+export { TemplateManager, type TemplateManagerProps } from './TemplateManager.js';
+export { NewTemplateDialog, type NewTemplateDialogProps } from './NewTemplateDialog.js';
 export { PreviewPane, type PreviewPaneProps } from './PreviewPane.js';
 export { useRegistry, type UseRegistryOptions, type UseRegistryValue } from './useRegistry.js';
+export {
+  useTemplateRegistry,
+  type UseTemplateRegistryOptions,
+  type UseTemplateRegistryValue,
+} from './useTemplateRegistry.js';
 export { PageTemplateEditor, type PageTemplateEditorProps } from './PageTemplateEditor.js';

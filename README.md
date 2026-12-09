@@ -77,11 +77,25 @@ The studio manages **multiple forms, each in its own JSON**:
 - **Freeform** — author a schema from field descriptions.
 - **Generate with AI** — the LLM path. The model and client are *injected
   by the caller*; the studio never holds a credential.
-- **Presentation** — the theme picker and the page-template editor, with a
-  live preview rendered through the same engine the published document
-  uses.
+- **Presentation** — the **template manager**, the theme picker and the
+  page-template editor, with a live preview rendered through the same
+  engine the published document uses.
 - **Preview** — the form as it will look, rendered by the same `FormRenderer`
   the end-user surface uses.
+
+**Templates are managed records.** They used to be compile-time constants
+with per-form selection only — there was no way to create, rename, duplicate
+or delete one. There are now two kinds of managed thing, each with its own
+registry and store: the **forms** and the **templates**. The manager lists
+every template with its built-in badge, and the built-in templates are
+duplicated rather than edited, so deleting a copy never affects the
+original.
+
+**The samples ship with the studio.** The four example schemas in
+`examples/` are seeded into the registry on first run, so the studio opens
+with something to click. They are *imported* from the real JSON files
+rather than copied, so the studio can never drift from the samples on
+disk. Seeding happens once; if you delete a sample, it stays deleted.
 
 Forms persist in `localStorage` through the registry's small async `store`
 seam, so a different persistence backend (a server, IndexedDB) can be

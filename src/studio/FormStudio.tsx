@@ -22,15 +22,19 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRegistry, type UseRegistryOptions } from './useRegistry.js';
+import { useTemplateRegistry } from './useTemplateRegistry.js';
 import { FormList } from './FormList.js';
 import { SchemaEditor } from './SchemaEditor.js';
 import { FreeformEditor } from './FreeformEditor.js';
 import { GeneratePanel } from './GeneratePanel.js';
 import { TemplatePicker } from './TemplatePicker.js';
+import { TemplateManager } from './TemplateManager.js';
+import { NewTemplateDialog } from './NewTemplateDialog.js';
 import { PageTemplateEditor } from './PageTemplateEditor.js';
 import { PreviewPane } from './PreviewPane.js';
 import type { FormDefinition } from '../core/registry/registry.js';
 import type { FormStore } from '../core/registry/store.js';
+import type { TemplateStore } from '../core/registry/template-store.js';
 import { BUILT_IN_TEMPLATES } from '../core/theme/templates.js';
 
 /** The authoring path the studio is currently using. */
@@ -40,9 +44,22 @@ export type StudioMode = 'paste' | 'freeform' | 'generate';
 export interface FormStudioProps {
   /** Where forms are persisted. Defaults to an in-memory store. */
   store?: FormStore;
+  /**
+   * Where templates are persisted.
+   *
+   * Defaults to an in-memory store. A consumer that wants templates to
+   * survive a reload passes the same kind of store it passes for forms.
+   */
+  templateStore?: TemplateStore;
   /** The registry's name. */
   registryName?: string;
-  /** The templates available. Defaults to the built-in ones. */
+  /**
+   * The templates available when the template store holds none.
+   *
+   * These are SEEDED into the template registry on first load, so the
+   * studio's template list and the library's presets are the same list
+   * - a person who deletes a built-in has really deleted it.
+   */
   templates?: typeof BUILT_IN_TEMPLATES;
   /**
    * The function that turns a natural-language brief into a form draft.
@@ -67,6 +84,7 @@ export interface FormStudioProps {
  */
 export function FormStudio({
   store,
+  templateStore,
   registryName = 'Forms',
   templates = BUILT_IN_TEMPLATES,
   generate,
@@ -78,10 +96,40 @@ export function FormStudio({
     [store, registryName],
   );
   const registry = useRegistry(registryOptions);
+
+  /*
+   * The TEMPLATE registry is a separate registry with its own store.
+   *
+   * The templates the studio offers are the ones the template registry
+   * holds - so a template a person adds in the manager is immediately
+   * pickable for a form, and a template they delete disappears from the
+   * picker. The `templates` prop seeds the registry on first load; it
+   * does not override it after that.
+   */
+  const templateRegistry = useTemplateRegistry({
+    ...(templateStore ? { store: templateStore } : {}),
+    name: 'Templates',
+  });
+  const [creatingTemplate, setCreatingTemplate] = useState(false);
+
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [mode, setMode] = useState<StudioMode>('paste');
   const [dirty, setDirty] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(true);
+
+  /**
+   * The templates the pickers and the preview use.
+   *
+   * The registry's templates, once it has loaded. Before it loads, the
+   * built-ins are shown so the studio is never empty for a frame.
+   */
+  const availableTemplates = useMemo(
+    () =>
+      templateRegistry.templates.length > 0
+        ? templateRegistry.formTemplates
+        : templates,
+    [templateRegistry.formTemplates, templateRegistry.templates.length, templates],
+  );
 
   const selected = useMemo(
     () => registry.forms.find((form) => form.id === selectedId),
@@ -182,7 +230,7 @@ export function FormStudio({
                 form={selected}
                 onSave={handleSave}
                 onDirty={setDirty}
-                templates={templates}
+                templates={availableTemplates}
               />
             ) : null}
 
@@ -192,7 +240,7 @@ export function FormStudio({
                 form={selected}
                 onSave={handleSave}
                 onDirty={setDirty}
-                templates={templates}
+                templates={availableTemplates}
               />
             ) : null}
 
@@ -203,7 +251,7 @@ export function FormStudio({
                 {...(generate ? { generate } : {})}
                 onSave={handleSave}
                 onDirty={setDirty}
-                templates={templates}
+                templates={availableTemplates}
               />
             ) : null}
           </div>
@@ -239,7 +287,7 @@ export function FormStudio({
             <>
               <TemplatePicker
                 form={selected}
-                templates={templates}
+                templates={availableTemplates}
                 onChange={(templateId) => {
                   void registry.update(selected.id, { templateId });
                 }}
@@ -261,11 +309,35 @@ export function FormStudio({
             </>
           ) : null}
 
+          {/*
+            The template MANAGER, above the picker.
+
+            The picker answers "which template does this form use?". The
+            manager answers "what templates exist, and what can I do to
+            them?". They are different questions, so they get
+            different controls - and the manager is shown even when no
+            form is selected, because managing templates does not
+            require a form.
+          */}
+          <TemplateManager
+            templates={templateRegistry.templates}
+            onRename={(id, name) => {
+              void templateRegistry.update(id, { name });
+            }}
+            onDuplicate={(id) => {
+              void templateRegistry.duplicate(id);
+            }}
+            onDelete={(id) => {
+              void templateRegistry.remove(id);
+            }}
+            onCreate={() => setCreatingTemplate(true)}
+          />
+
           <div id="fx-studio-preview" hidden={!previewOpen}>
             {selected ? (
               <PreviewPane
                 form={selected}
-                templates={templates}
+                templates={availableTemplates}
                 {...(onSubmit ? { onSubmit: (data: Record<string, unknown>) => onSubmit(selected, data) } : {})}
               />
             ) : (
@@ -279,6 +351,22 @@ export function FormStudio({
         <p className="fx-studio__dirty" role="status">
           Unsaved changes.
         </p>
+      ) : null}
+
+      {creatingTemplate ? (
+        <NewTemplateDialog
+          bases={availableTemplates}
+          onCancel={() => setCreatingTemplate(false)}
+          onCreate={(input) => {
+            void templateRegistry.create({
+              name: input.name,
+              tokens: input.tokens,
+              options: input.options,
+              description: input.description,
+            });
+            setCreatingTemplate(false);
+          }}
+        />
       ) : null}
     </div>
   );

@@ -15,6 +15,8 @@ import { StrictMode, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { FormStudio } from '../src/studio/index.js';
 import { createLocalStorageStore } from '../src/core/registry/store.js';
+import { createLocalStorageTemplateStore } from '../src/core/registry/template-store.js';
+import { createSeededStore } from './studio-seed.js';
 import '../src/studio/studio.css';
 
 /**
@@ -23,11 +25,25 @@ import '../src/studio/studio.css';
  * localStorage, so a form authored here survives a reload. The store
  * SEAM is the point: swapping this for a REST-backed store is a
  * one-line change, and the studio does not know or care.
+ *
+ * The seeding is what puts the library's sample forms in the list. The
+ * studio starts empty, which is right for a management interface and
+ * useless for a demo - so the first run seeds the four example
+ * schemas, once, and never over a registry that already has content.
  */
-const store = createLocalStorageStore();
+const store = createSeededStore(createLocalStorageStore());
+
+/**
+ * The store the templates persist into.
+ *
+ * Separate from the forms' store, so a consumer can keep them in
+ * different places. It holds the library's built-in templates after the
+ * first run, and anything the template manager adds after that.
+ */
+const templateStore = createLocalStorageTemplateStore();
 
 function StudioDemo(): ReactElement {
-  return <FormStudio store={store} registryName="Forms" />;
+  return <FormStudio store={store} templateStore={templateStore} registryName="Forms" />;
 }
 
 const container = document.getElementById('root');

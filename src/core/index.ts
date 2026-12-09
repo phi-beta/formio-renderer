@@ -28,4 +28,6 @@ export * from './theme/theme.js';
 export * from './theme/templates.js';
 export * from './registry/registry.js';
 export * from './registry/store.js';
+export * from './registry/templates.js';
+export * from './registry/template-store.js';
 export * from './authoring/authoring.js';
