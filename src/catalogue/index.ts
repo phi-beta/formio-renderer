@@ -75,7 +75,8 @@ export const CATALOGUE_THEMES: readonly CatalogueTheme[] = catalogue.themes.map(
 }));
 
 /** The brands in the catalogue. */
-export const CATALOGUE_BRANDS = catalogue.brands;
+export const CATALOGUE_BRANDS: ReadonlyArray<{ readonly slug: CatalogueBrand; readonly name: string }> =
+  catalogue.brands as ReadonlyArray<{ readonly slug: CatalogueBrand; readonly name: string }>;
 
 /** The modes, in display order. */
 export const CATALOGUE_MODES = catalogue.modes as readonly ThemeMode[];
@@ -183,3 +184,15 @@ export function catalogueThemeToRendererTheme(
 export function themeAccent(theme: CatalogueTheme): string | undefined {
   return theme.tokens['accentPrimary'];
 }
+
+export {
+  CATALOGUE_TEMPLATE_OPTIONS,
+  catalogueTemplateDescription,
+  catalogueTemplateId,
+  catalogueTemplateName,
+  catalogueTemplates,
+  catalogueTemplatesFor,
+  catalogueThemeForId,
+  catalogueThemeToTemplate,
+  isCatalogueTemplateId,
+} from './catalogue-templates.js';

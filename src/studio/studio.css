@@ -1208,3 +1208,89 @@
   padding: var(--fx-space-1, 4px) 8px;
   font-size: 0.85rem;
 }
+
+
+/*
+  The catalogue picker.
+
+  Three narrowings - brand, mode, then a swatch grid per hue family -
+  because 306 themes at once is a wall rather than a choice. The
+  swatches are the existing `.fx-template` / `.fx-swatch` components,
+  so they look like the rest of the picker and cannot drift from the
+  theme they preview.
+*/
+.fx-catalogue-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-space-2, 8px);
+  margin-bottom: var(--fx-space-2, 8px);
+}
+
+.fx-catalogue-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.fx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid #dde2e9;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #55606d;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.fx-chip:hover {
+  border-color: #1c56b3;
+}
+
+.fx-chip--selected {
+  border-color: #1c56b3;
+  background: #eef3fb;
+  color: #173d75;
+}
+
+.fx-chip:focus-within {
+  outline: 2px solid #1c56b3;
+  outline-offset: 1px;
+}
+
+.fx-chip__radio {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fx-catalogue-count {
+  margin: 0 0 var(--fx-space-2, 8px);
+  font-size: 0.78rem;
+  color: #55606d;
+}
+
+.fx-catalogue-family {
+  margin-bottom: var(--fx-space-3, 12px);
+}
+
+.fx-catalogue-family-title {
+  margin: 0 0 var(--fx-space-1, 4px);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #55606d;
+}
+
+.fx-catalogue-family .fx-template {
+  padding: 8px;
+}
+
+.fx-catalogue-family .fx-template__name {
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}

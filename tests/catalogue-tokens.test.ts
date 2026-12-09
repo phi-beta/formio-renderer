@@ -23,19 +23,56 @@ import { describe, expect, it } from 'vitest';
 import {
   CATALOGUE_TO_RENDERER_TOKEN,
   CATALOGUE_TOKEN_NAMES,
+  CATALOGUE_TOKEN_OWNER,
   RENDERER_COLOUR_TOKENS,
   TOKENS_NOT_SUPPLIED_BY_CATALOGUE,
   TOKENS_SUPPLIED_OUTSIDE_THE_MAPPING,
+  CATALOGUE_TOKENS_DELIBERATELY_UNMAPPED,
   applyCatalogueTokens,
 } from '../src/core/theme/catalogue-tokens.js';
 import { BUILT_IN_TEMPLATES, NEUTRAL } from '../src/core/theme/templates.js';
 import type { ThemeTokens } from '../src/core/theme/theme.js';
 
 describe('the catalogue vocabulary mapping', () => {
-  it('maps every catalogue token', () => {
+  it('maps every catalogue token, except the ones declared unmapped', () => {
     const mapped = new Set(Object.keys(CATALOGUE_TO_RENDERER_TOKEN));
+    const unmapped = new Set<string>(CATALOGUE_TOKENS_DELIBERATELY_UNMAPPED);
     const missing = CATALOGUE_TOKEN_NAMES.filter((n) => !mapped.has(n));
-    expect(missing).toEqual([]);
+    // Every unmapped token is a declared one - so the only way to
+    // leave a token unmapped is to say so.
+    expect([...missing].sort()).toEqual([...unmapped].sort());
+  });
+
+  it('leaves the deliberately unmapped catalogue tokens unmapped', () => {
+    // Some catalogue tokens have no home in a form. The status
+    // colours are the case that matters: mapping them onto the body
+    // text made a badge's text colour become the form's body text.
+    // So they are declared unmapped rather than quietly mapped
+    // somewhere they do not belong.
+    const mapped = new Set(Object.keys(CATALOGUE_TO_RENDERER_TOKEN));
+    for (const name of CATALOGUE_TOKENS_DELIBERATELY_UNMAPPED) {
+      expect(mapped.has(name)).toBe(false);
+    }
+  });
+
+  it('declares an owner only for a token that is actually shared', () => {
+    // An owner for a token with one candidate is harmless but
+    // misleading - it suggests a decision that does not exist.
+    const counts = new Map<string, number>();
+    for (const target of Object.values(CATALOGUE_TO_RENDERER_TOKEN)) {
+      counts.set(target, (counts.get(target) ?? 0) + 1);
+    }
+    for (const [target, owner] of Object.entries(CATALOGUE_TOKEN_OWNER)) {
+      expect(counts.get(target) ?? 0).toBeGreaterThan(1);
+      expect(owner).toBeTruthy();
+    }
+  });
+
+  it('gives the body text to textPrimary alone', () => {
+    // REGRESSION. Five catalogue tokens mapped onto `textPrimary`, so
+    // a badge's text colour could become the form's body text.
+    const writers = Object.values(CATALOGUE_TO_RENDERER_TOKEN).filter((v) => v === 'textPrimary');
+    expect(writers).toEqual(['textPrimary']);
   });
 
   it('maps nothing that the catalogue does not declare', () => {
@@ -126,14 +163,33 @@ describe('applyCatalogueTokens', () => {
     // competing values are DIFFERENT, so "who wins" is a real question
     // rather than a coincidence.
     const applied = applyCatalogueTokens(NEUTRAL, {
-      accentPrimary: '#4d7aa7',
-      btnPrimaryBg: '#4d7aa7',
+      // The competitors come FIRST, so if the owner were removed the
+      // last one applied would win - and the last one here is a pale
+      // tint, which would be visible as a nearly-invisible button.
       accentSecondary: '#d0dde9',
+      btnPrimaryBg: '#4d7aa7',
+      accentPrimary: '#4d7aa7',
       navSystemAccent: '#9ca3af',
       navDeptAccent: '#c084fc',
       navAuthSourceAccent: '#93c5fd',
     });
     expect(applied.actionPrimaryBg).toBe('#4d7aa7');
+  });
+
+  it('does not let a badge\'s colour become the body text', () => {
+    // REGRESSION. Five catalogue tokens mapped onto `textPrimary`, so
+    // whichever was applied last won. `badgeActiveText` is a badge's
+    // own text colour - a warm brown in every theme - and it won,
+    // which made the form's body text brown.
+    const applied = applyCatalogueTokens(NEUTRAL, {
+      badgeActiveText: '#7c5c0a',
+      badgeNeutralText: '#4a5765',
+      statusInfo: '#4d7aa7',
+      statusWarning: '#c99a4a',
+      statusSuccess: '#43a047',
+      textPrimary: '#273c51',
+    });
+    expect(applied.textPrimary).toBe('#273c51');
   });
 
   it('does not let the order of the token map change the result', () => {
@@ -158,6 +214,26 @@ describe('applyCatalogueTokens', () => {
     const applied = applyCatalogueTokens(NEUTRAL, { accentOnPrimary: '#0a0b0c' });
     expect(applied.textOnAccent).toBe('#0a0b0c');
     expect(applied.actionPrimaryFg).toBe('#0a0b0c');
+  });
+
+  it('gives the focus ring the brand\'s accent', () => {
+    // The focus ring has to be visible against the theme's own
+    // surfaces, and the accent is the colour the brand picked for
+    // exactly that purpose.
+    const applied = applyCatalogueTokens(NEUTRAL, { accentPrimary: '#4d7aa7' });
+    expect(applied.focusRing).toBe('#4d7aa7');
+  });
+
+  it('ignores a catalogue token that is deliberately unmapped', () => {
+    // The status colours have no home in a form. They are ignored,
+    // not written somewhere they do not belong.
+    const applied = applyCatalogueTokens(NEUTRAL, {
+      statusSuccess: '#43a047',
+      statusWarning: '#c99a4a',
+      statusInfo: '#4d7aa7',
+      textPrimary: '#273c51',
+    });
+    expect(applied.textPrimary).toBe('#273c51');
   });
 
   it('leaves a colour the catalogue does not supply alone', () => {

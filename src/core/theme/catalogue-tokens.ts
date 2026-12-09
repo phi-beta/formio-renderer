@@ -136,7 +136,44 @@ export type RendererColourToken = (typeof RENDERER_COLOUR_TOKENS)[number];
  * different renderer tokens, which is why this is a plain object and
  * not a list.
  */
-export const CATALOGUE_TO_RENDERER_TOKEN: Record<CatalogueTokenName, RendererColourToken> = {
+export const CATALOGUE_TOKENS_DELIBERATELY_UNMAPPED = [
+  // The status colours themselves. The renderer has one status text
+  // colour (`dangerText`) and the catalogue has four, so three of them
+  // have nowhere of their own.
+  'statusSuccess',
+  'statusWarning',
+  'statusInfo',
+  // The success and info backgrounds. The renderer has a danger
+  // surface and a warning surface, but no success or info surface.
+  'statusSuccessBg',
+  'statusSuccessBorder',
+  'statusInfoBg',
+  'statusInfoBorder',
+] as const satisfies readonly CatalogueTokenName[];
+
+/**
+ * Whether a catalogue token is one of the deliberately unmapped ones.
+ *
+ * @param name - the catalogue token name.
+ * @returns true when the token is deliberately unmapped.
+ */
+export function isDeliberatelyUnmapped(name: string): boolean {
+  return (CATALOGUE_TOKENS_DELIBERATELY_UNMAPPED as readonly string[]).includes(name);
+}
+
+/**
+ * The catalogue tokens that ARE mapped.
+ *
+ * The type is derived from the token list minus the deliberately
+ * unmapped ones, so a token cannot be added to the unmapped list
+ * without the map's type noticing.
+ */
+type MappedCatalogueTokenName = Exclude<
+  CatalogueTokenName,
+  (typeof CATALOGUE_TOKENS_DELIBERATELY_UNMAPPED)[number]
+>;
+
+export const CATALOGUE_TO_RENDERER_TOKEN: Record<MappedCatalogueTokenName, RendererColourToken> = {
   // Surfaces.
   bgPage: 'background',
   bgSurface: 'surface',
@@ -157,6 +194,13 @@ export const CATALOGUE_TO_RENDERER_TOKEN: Record<CatalogueTokenName, RendererCol
   textLink: 'linkDefault',
 
   // The accent - what the primary action and the focus ring use.
+  //
+  // `accentPrimary` OWNS `actionPrimaryBg`. The catalogue also has
+  // `accentSecondary` and `btnPrimaryBg`, which are the same colour in
+  // every theme, but if all three wrote the same renderer token then
+  // whichever was applied last would win - and `accentSecondary` is
+  // a pale tint that would leave the primary action nearly invisible.
+  // So the owner is declared below and the rest are aliases.
   accentPrimary: 'actionPrimaryBg',
   accentOnPrimary: 'actionPrimaryFg',
   accentSecondary: 'actionPrimaryBg',
@@ -166,18 +210,24 @@ export const CATALOGUE_TO_RENDERER_TOKEN: Record<CatalogueTokenName, RendererCol
   btnSecondaryText: 'textSecondary',
 
   // Status.
-  statusSuccess: 'textPrimary',
-  statusWarning: 'textPrimary',
+  //
+  // These must NOT map onto `textPrimary`. A status colour is the
+  // colour of a SUCCESS or WARNING message, not the colour of the
+  // body text. Five catalogue tokens would have written the body
+  // text, and whichever was applied last won - so a badge's text
+  // colour could become the form's body text.
+  //
+  // The renderer has one status surface (`surfaceDanger`) and one
+  // status text colour (`dangerText`). The catalogue's error colour
+  // maps onto those. Its success, warning and info colours have
+  // nowhere of their own in a form, so they are deliberately not
+  // mapped: mapping them onto tokens they do not own is exactly the
+  // defect above.
   statusError: 'dangerText',
-  statusInfo: 'textPrimary',
-  statusSuccessBg: 'surface',
-  statusSuccessBorder: 'border',
-  statusWarningBg: 'surfaceWarning',
-  statusWarningBorder: 'border',
   statusErrorBg: 'surfaceDanger',
   statusErrorBorder: 'dangerBorder',
-  statusInfoBg: 'surface',
-  statusInfoBorder: 'border',
+  statusWarningBg: 'surfaceWarning',
+  statusWarningBorder: 'border',
 
   // Controls and chrome.
   inputBg: 'surface',
@@ -186,7 +236,7 @@ export const CATALOGUE_TO_RENDERER_TOKEN: Record<CatalogueTokenName, RendererCol
   badgeNeutralBg: 'surfaceSubtle',
   badgeNeutralText: 'textSecondary',
   badgeActiveBg: 'surfaceRaised',
-  badgeActiveText: 'textPrimary',
+  badgeActiveText: 'textSecondary',
   accentSubtleBg: 'surfaceSubtle',
   accentSubtleBorder: 'borderSubtle',
   accentMutedBg: 'surfaceSubtle',
@@ -196,12 +246,6 @@ export const CATALOGUE_TO_RENDERER_TOKEN: Record<CatalogueTokenName, RendererCol
   // colours - one accent per navigation section. A form has no such
   // sections, so they map onto the renderer's neutral surfaces and
   // heading colour rather than onto the primary action.
-  //
-  // They deliberately do NOT map onto `actionPrimaryBg`. The catalogue
-  // gives each navigation section its own accent, so if they did, the
-  // LAST one applied would win and the form's primary action would
-  // take the colour of whichever navigation section happened to sort
-  // last - a muted grey, in the case of `navSystemAccent`.
   navDotColor: 'linkDefault',
   navLabelColor: 'textHeading',
   navAuthSourcePanelBg: 'surfaceSubtle',
@@ -219,9 +263,10 @@ export const CATALOGUE_TO_RENDERER_TOKEN: Record<CatalogueTokenName, RendererCol
  * They are the form's own concerns, not the brand's.
  */
 export const TOKENS_NOT_SUPPLIED_BY_CATALOGUE: readonly RendererColourToken[] = [
-  // The focus ring is the renderer's own - it must be visible against
-  // every surface, so it is not the brand's to choose.
-  'focusRing',
+  // The focus ring's WIDTH is the renderer's own - a brand picks a
+  // colour, not a thickness. The COLOUR is the brand's: a focus ring
+  // has to be visible against the theme's own surfaces, and the
+  // catalogue's `accentPrimary` is what the brand wants that to be.
   'focusRingWidth',
 ];
 
@@ -238,7 +283,65 @@ export const TOKENS_NOT_SUPPLIED_BY_CATALOGUE: readonly RendererColourToken[] = 
  */
 export const TOKENS_SUPPLIED_OUTSIDE_THE_MAPPING: readonly RendererColourToken[] = [
   'textOnAccent',
+  'focusRing',
 ];
+
+/**
+ * The catalogue tokens that are deliberately NOT mapped.
+ *
+ * A catalogue token the catalogue declares but the map does not name
+ * would be a silent gap - the theme would be missing a colour and
+ * nobody would notice. So every such token is declared here, with the
+ * reason.
+ *
+ * The status colours are the case that matters. The renderer has one
+ * status surface (`surfaceDanger`) and one status text colour
+ * (`dangerText`); the catalogue has four status colours. Mapping the
+ * success, warning and info colours onto the body's text colour would
+ * make a message's colour become the form's text colour - which is
+ * how the body text ended up being a badge's brown.
+ */
+
+/**
+ * The catalogue token that OWNS each renderer token.
+ *
+ * Several catalogue tokens can name the same renderer token - the
+ * catalogue is finer-grained than a form needs. Which one wins must
+ * not depend on the order the tokens happen to be iterated in, because
+ * that order is the catalogue's, not ours. So the winner is declared
+ * here, by name.
+ *
+ * A renderer token NOT listed here is written by exactly one catalogue
+ * token, so there is nothing to decide.
+ */
+export const CATALOGUE_TOKEN_OWNER: Partial<Record<RendererColourToken, CatalogueTokenName>> = {
+  // The theme's own name for its accent wins over the button's copy
+  // of it and over the secondary accent. `accentSecondary` is a pale
+  // tint in every theme; letting it win would leave the primary
+  // action nearly invisible.
+  actionPrimaryBg: 'accentPrimary',
+  actionPrimaryFg: 'accentOnPrimary',
+  // `border` is shared by the catalogue's default border and its
+  // warning border. The default border is the theme's own name for
+  // it, so it wins - a warning message's border is the same colour
+  // as every other border.
+  border: 'borderDefault',
+  // `surface` is shared by the surface, the input background and the
+  // toggle's thumb. All three are the surface in every theme.
+  // `surfaceSubtle` and `surfaceRaised` and `surfaceInset` likewise -
+  // the catalogue's several names for each are the same colour.
+  surface: 'bgSurface',
+  surfaceSubtle: 'bgSurfaceAlt',
+  surfaceRaised: 'bgHover',
+  surfaceInset: 'bgHighlight',
+  // `textSecondary` is shared by the secondary text, the secondary
+  // button's text, the badge texts and the navigation accents. The
+  // catalogue's own name for it wins.
+  textSecondary: 'textSecondary',
+  // `linkDefault` is shared by the link colour and the navigation
+  // dot. The link colour is the theme's own name for it.
+  linkDefault: 'textLink',
+};
 
 /**
  * Applies a catalogue theme's tokens to a renderer theme.
@@ -257,41 +360,35 @@ export function applyCatalogueTokens(
 ): ThemeTokens {
   const next: ThemeTokens = { ...base };
 
-  // Several catalogue tokens can name the same renderer token - the
-  // accent, the primary button and the button's foreground all
-  // describe the same colour in most themes. Which one WINS must not
-  // depend on the order the tokens happen to be iterated in, because
-  // that order is the catalogue's, not ours.
-  //
-  // So the tokens are applied in a fixed priority. The list is in
-  // ASCENDING priority: the LAST entry is applied last and therefore
-  // wins. `accentPrimary` is the theme's own name for its accent
-  // colour, so it wins over the button's copy of it and over the
-  // secondary accent.
-  const PRIORITY: readonly CatalogueTokenName[] = [
-    'btnSecondaryBg',
-    'accentSecondary',
-    'btnPrimaryBg',
-    'accentPrimary',
-  ];
-
-  const catalogueNames = Object.keys(catalogueTokens);
-  const isPrioritised = (n: string): boolean => PRIORITY.includes(n as CatalogueTokenName);
-  const ordered = [
-    ...catalogueNames.filter((n) => !isPrioritised(n)),
-    ...PRIORITY.filter((n) => catalogueNames.includes(n)),
-  ];
-
-  for (const catalogueName of ordered) {
+  // Collect the candidates for each renderer token.
+  const candidates = new Map<RendererColourToken, CatalogueTokenName[]>();
+  for (const catalogueName of Object.keys(catalogueTokens) as CatalogueTokenName[]) {
     const value = catalogueTokens[catalogueName];
     if (value === undefined) continue;
-    const rendererName = (CATALOGUE_TO_RENDERER_TOKEN as Record<string, RendererColourToken>)[
-      catalogueName
+    // A deliberately unmapped token has no entry in the map, so the
+    // lookup is guarded rather than assumed.
+    if (isDeliberatelyUnmapped(catalogueName)) continue;
+    const rendererName = CATALOGUE_TO_RENDERER_TOKEN[
+      catalogueName as MappedCatalogueTokenName
     ];
-    if (rendererName) {
-      next[rendererName] = value;
+    if (!rendererName) continue;
+    const list = candidates.get(rendererName);
+    if (list) {
+      list.push(catalogueName);
+    } else {
+      candidates.set(rendererName, [catalogueName]);
     }
   }
+
+  for (const [rendererName, names] of candidates) {
+    const owner = CATALOGUE_TOKEN_OWNER[rendererName];
+    const chosen = owner && names.includes(owner) ? owner : names[0];
+    if (chosen === undefined) continue;
+    const value = catalogueTokens[chosen];
+    if (value === undefined) continue;
+    next[rendererName] = value;
+  }
+
   // The catalogue's `accentOnPrimary` is the colour of text sitting on
   // the accent. The mapping sends it to `actionPrimaryFg` (the primary
   // button's foreground); `textOnAccent` is the general name for the same
@@ -300,6 +397,15 @@ export function applyCatalogueTokens(
   const accentOn = catalogueTokens['accentOnPrimary'];
   if (accentOn) {
     next.textOnAccent = accentOn;
+  }
+
+  // The focus ring follows the accent. A brand that chose its accent
+  // colour chose the focus ring too - the ring has to be visible
+  // against the theme's own surfaces, and the accent is the colour
+  // the brand picked for exactly that.
+  const accent = catalogueTokens['accentPrimary'];
+  if (accent) {
+    next.focusRing = accent;
   }
   return next;
 }

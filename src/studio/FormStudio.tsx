@@ -28,6 +28,7 @@ import { SchemaEditor } from './SchemaEditor.js';
 import { FreeformEditor } from './FreeformEditor.js';
 import { GeneratePanel } from './GeneratePanel.js';
 import { TemplatePicker } from './TemplatePicker.js';
+import { CataloguePicker } from './CataloguePicker.js';
 import { TemplateManager } from './TemplateManager.js';
 import { NewTemplateDialog } from './NewTemplateDialog.js';
 import { PageTemplateEditor } from './PageTemplateEditor.js';
@@ -285,6 +286,21 @@ export function FormStudio({
 
           {selected ? (
             <>
+              {/*
+                The catalogue comes first because it is where most
+                themes live - 51 themes in two brands, three modes each.
+                The picker below is for templates the USER has made,
+                which are a different kind of thing: a catalogue theme
+                is a brand's colour scheme, a user template is a
+                starting point they have adjusted.
+              */}
+              <CataloguePicker
+                form={selected}
+                onChange={(templateId) => {
+                  void registry.update(selected.id, { templateId });
+                }}
+              />
+
               <TemplatePicker
                 form={selected}
                 templates={availableTemplates}
