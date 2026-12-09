@@ -34,6 +34,7 @@ else is about hierarchy, feedback, and one missing guard.
 | Phase | What | State | Commit |
 |---|---|---|---|
 | — | The critical assessment | **done** | this commit |
+| — | The goal contract + the gate | **done** | this commit |
 | 1 | The two data-loss bugs | **not started** | — |
 | 2 | The save state, next to the work | **not started** | — |
 | 3 | The right column gets a shape | **not started** | — |
@@ -41,6 +42,57 @@ else is about hierarchy, feedback, and one missing guard.
 | 5 | The editor says what it is | **not started** | — |
 | 6 | The operator settings move out of the content column | **not started** | — |
 | 7 | Polish | **not started** | — |
+
+---
+
+## How to run this as a hermes goal
+
+This plan is executable as a hermes goal. The contract is in
+[`STUDIO-UX-GOAL.txt`](STUDIO-UX-GOAL.txt), and it parses against the real
+`hermes_cli.goals.parse_contract` — all five fields (outcome, verification,
+constraints, boundaries, stop when) come back populated.
+
+**Set the goal:**
+
+```
+/goal <the contents of STUDIO-UX-GOAL.txt>
+```
+
+**Add the gate** — one command, and it must pass before the goal can be
+declared done:
+
+```
+/goal gate add cd /d E:/github/formio-renderer && python scripts/studio-ux-gate.py
+```
+
+**Why one gate and not several.** The goal's `verification` field names
+the individual checks (the test suite, the typecheck, the a11y gate, the
+browser gates); the gate is the single deterministic command that runs
+them. A goal with several gates fails on the first one, so the operator
+never learns which check actually broke; one gate reports every check and
+its own exit code.
+
+**The gate's exit codes carry meaning:**
+
+| Code | Meaning |
+|---|---|
+| 0 | every check passed |
+| 1 | a check failed — **the work under test is wrong** |
+| 2 | blocked — **the environment is not ready** (not a work failure) |
+
+The distinction is load-bearing. The a11y gate and the browser gates need
+the dev server on 5196; a gate that fails because a server was not started
+is a gate that gets disabled. So `scripts/studio-ux-gate.py` starts the
+server if it is not up, waits for it, and reports a blocked environment as
+exit 2 rather than as a failed accessibility scan.
+
+**The gate is red today, on purpose.** `scripts/studio-data-loss.py`
+asserts the *fixed* behaviour, so it fails on the current tree — that is
+Phase 1's unfinished work, and the gate naming it is the evidence that the
+gate bites. A gate that passes before the work proves nothing.
+
+**The gates are local-only.** CI runs on Linux and has no Chromium, so the
+Python gates do not run in CI today. The vitest suite does.
 
 ---
 
@@ -397,6 +449,87 @@ Phase 2 sits second deliberately: once the data loss is fixed, the next
 question a person asks is "did my save work?", and the studio cannot answer
 it. Fixing the layout before the feedback would make the studio more
 inviting to use while it still could not say whether the work was saved.
+
+---
+
+## How to work: commit often, and never lose the data
+
+### Commit after every phase
+
+**One commit per phase, pushed immediately.** Seven phases means at least
+seven commits, and each one must be pushed on its own — never batched, never
+left sitting uncommitted while the next phase starts.
+
+The reason is not tidiness. This is a **seven-step refactor of one
+interface**, and the whole risk of it is that a change in phase 4 quietly
+undoes phase 1's fix. If each phase is a separate commit, that regression
+is a one-line `git diff` between two SHAs. If the phases are one commit,
+it is a bisect through 2,000 changed lines.
+
+So:
+
+1. Finish a phase's change **and its test**.
+2. Run the gate (`python scripts/studio-ux-gate.py`) — it must be green.
+3. Mutation-prove the new test: revert the change, show the test goes
+   **red**, restore it, show it goes **green** again.
+4. Write the commit message to a file under `E:/TEMP` and commit with
+   `git commit -F "E:/TEMP/<name>.txt"`.
+5. **Push as a standalone command** — `git push origin main` on its own,
+   never chained with another command. A chained push can fail silently
+   behind a hook, and an unpushed commit is a commit the next session
+   cannot see.
+6. Update this plan's `## Progress` table with the phase, its test and
+   the commit SHA, and commit **that** with the phase's commit.
+
+The commit message states **what changed and why**, in the repo's existing
+style. The gate result and the mutation proof go in the message body — they
+are the evidence that the phase is actually done.
+
+**Never leave more than one phase uncommitted.** If a phase turns out to be
+too big, split it into smaller commits rather than accumulating a
+half-finished phase in the working tree.
+
+### If a database is ever introduced: back it up before the schema changes
+
+**This plan introduces no database.** The studio persists its forms and
+templates in `localStorage` (`formio-renderer.forms`,
+`formio-renderer.templates`) and the service stores submissions as JSON
+files under `.formio-data/`. Nothing here changes that, and the seven
+phases need no schema at all.
+
+But the rule is stated now, because the moment a database appears — a
+server-side store for forms, a real submissions table, a move from
+`localStorage` to something durable — the rule is already in force:
+
+> **Before any schema change, take a backup and verify it by reading it
+> back.** A backup that has not been read back is a file at a path, not a
+> backup.
+
+Concretely, if a phase ever introduces a database:
+
+1. **Back up first**, before the migration or schema change runs — not
+   after. The pre-change state is the only rollback path.
+2. **Verify the backup**: it exists, it is non-empty, and its row count
+   matches the live database. A 0-byte backup of a non-empty database is
+   not a backup.
+3. **Record what was backed up and where** in the commit message, along
+   with the restore command.
+4. **Keep the backup.** Do not delete it because the change succeeded —
+   the backup exists because rollback is a *possibility*, not because
+   rollback is currently needed.
+5. **A "continue" or "go ahead" is not an authorisation to skip the
+   backup.** Only an explicit statement that the data is disposable waives
+   it, and that waiver gets recorded.
+
+The full protocol — including the multi-database case, the
+verify-restore drill, and the recovery sequence if a restore is needed —
+lives in the **`db-backup-before-destroy`** skill. Load it before any
+schema change.
+
+This project has **no standing backup schedule** because it has no
+database to schedule one for. If a database is introduced, that changes:
+the standing layer (scheduled dump, container-recipe capture, off-host
+copy, verify-restore drill) becomes part of the work, not a follow-up.
 
 ---
 

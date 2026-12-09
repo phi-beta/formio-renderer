@@ -91,6 +91,20 @@ assessment found two data-loss bugs (switching form or tab discards unsaved
 work) and a right column that is 6,157 px tall with the preview last in it.
 The plan has seven phases; none are built yet.
 
+**The plan runs as a hermes goal.** The contract is in
+[`.hermes/plans/STUDIO-UX-GOAL.txt`](.hermes/plans/STUDIO-UX-GOAL.txt) and
+the gate is `scripts/studio-ux-gate.py`:
+
+```bash
+python scripts/studio-ux-gate.py   # exit 0 = pass, 1 = a check failed, 2 = blocked
+```
+
+The gate starts the dev server if it is not already up, runs the typecheck,
+the test suite, the accessibility gate and the browser gates, and reports
+every check with its own result. **It is red today** — the data-loss gate
+asserts the *fixed* behaviour, so it fails on the current tree. That is
+Phase 1's unfinished work, and it is the evidence that the gate bites.
+
 The studio manages **multiple forms, each in its own JSON**:
 
 - **Form list** — every registered form, with its delete control.
