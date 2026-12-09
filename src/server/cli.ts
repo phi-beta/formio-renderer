@@ -48,6 +48,8 @@ async function main(): Promise<void> {
   const studioDirectory = arg('studio');
   const dataDirectory = resolve(arg('data') ?? join(process.cwd(), '.formio-data'));
   const namespace = arg('namespace') ?? DEFAULT_NAMESPACE;
+  const adminToken = arg('admin-token');
+  const rateLimit = arg('rate-limit');
 
   if (!existsSync(publishedDirectory)) {
     mkdirSync(publishedDirectory, { recursive: true });
@@ -69,10 +71,36 @@ async function main(): Promise<void> {
     store,
     namespace,
     publish: (input) => publisher.publish(input),
+    adminToken,
+    rateLimit: rateLimit === undefined ? undefined : Number(rateLimit),
   });
 
   const forms = publishedForms(publishedDirectory);
   console.log(`formio-renderer service on http://${host}:${service.port}`);
+
+  // Say what the service IS and IS NOT, out loud.
+  //
+  // The plan asked for this explicitly: an anonymous POST endpoint is
+  // a spam target, and a service on the internet should be told what
+  // it is not. A person reading the startup output is exactly the
+  // person who needs to know before they expose it.
+  if (!adminToken) {
+    console.log('');
+    console.log('  NO SERVICE TOKEN.');
+    if (host === '127.0.0.1' || host === 'localhost') {
+      console.log('  The service is bound to localhost, so nothing outside this');
+      console.log('  machine can reach it. That is safe as it stands.');
+    } else {
+      console.log(`  It is bound to ${host}, so it IS reachable from the network,`);
+      console.log('  and anyone who finds it can:');
+      console.log('    - read every submission');
+      console.log('    - publish a file into the published directory');
+      console.log('  Stop it and restart with --admin-token=<a secret> before');
+      console.log('  exposing it.');
+    }
+    console.log('  A published form and its submit endpoint stay open either way -');
+    console.log('  that is the point of a published form.');
+  }
   console.log(`  submissions -> ${join(dataDirectory, `${namespace}.submissions.jsonl`)}`);
   console.log(`  published   -> ${publishedDirectory}`);
   if (forms.length > 0) {

@@ -141,6 +141,14 @@ export function FormStudio({
   const [mode, setMode] = useState<StudioMode>('paste');
   const [dirty, setDirty] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(true);
+  // The two tokens, kept for the session only.
+  //
+  // A token in local storage is a token in a file anybody can read,
+  // and the service's token in particular is a secret that guards
+  // your submissions. So these live in memory and go when the tab
+  // closes.
+  const [serviceToken, setServiceToken] = useState('');
+  const [formToken, setFormToken] = useState('');
 
   /**
    * The templates the pickers and the preview use.
@@ -395,6 +403,10 @@ export function FormStudio({
                   void registry.update(selected.id, { pageTemplate });
                 }}
                 baseUrl={serviceUrl}
+                serviceToken={serviceToken}
+                onServiceTokenChange={setServiceToken}
+                formToken={formToken}
+                onFormTokenChange={setFormToken}
               />
             </>
           ) : null}

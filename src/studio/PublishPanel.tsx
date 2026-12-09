@@ -47,6 +47,28 @@ export interface PublishPanelProps {
    * URL the form will have.
    */
   baseUrl?: string | undefined;
+  /**
+   * The service's own token.
+   *
+   * The service guards the endpoint that WRITES published files, so
+   * a service with a token needs it here. The studio keeps it in
+   * memory for the session; it is not written to storage, because a
+   * token in local storage is a token in a file anyone can read.
+   */
+  serviceToken?: string | undefined;
+  /**
+   * The form's own token, which makes the form private.
+   *
+   * Empty means the form is open, which is what most forms want. A
+   * form with a token only accepts submissions carrying it, and the
+   * token travels in the published document's action URL - the one
+   * place a static document can carry a value.
+   */
+  formToken?: string | undefined;
+  /** Called when the form token changes. */
+  onFormTokenChange: (token: string) => void;
+  /** Called when the service token changes. */
+  onServiceTokenChange: (token: string) => void;
 }
 
 /** The publish panel. */
@@ -57,6 +79,10 @@ export function PublishPanel({
   pageTemplateId,
   onPageTemplateChange,
   baseUrl,
+  serviceToken,
+  formToken,
+  onServiceTokenChange,
+  onFormTokenChange,
 }: PublishPanelProps): ReactNode {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -80,7 +106,14 @@ export function PublishPanel({
       // header - the browser builds the request - so the one place a
       // static document can carry its identity is the action's query
       // string.
-      const action = `/api/submissions?formId=${encodeURIComponent(form.id)}&formName=${encodeURIComponent(form.name)}`;
+      //
+      // A form with a token is private: only a submission carrying
+      // the token is accepted. The token travels in the action's
+      // query string because a native form cannot set a header.
+      const tokenParameter = formToken
+        ? `&formToken=${encodeURIComponent(formToken)}`
+        : '';
+      const action = `/api/submissions?formId=${encodeURIComponent(form.id)}&formName=${encodeURIComponent(form.name)}${tokenParameter}`;
       const result = publishDocument({
         schema: form.schema,
         title: form.name,
@@ -123,10 +156,20 @@ export function PublishPanel({
       // 5196 and the service on 8080, so a relative URL would hit
       // the studio and find nothing.
       const serviceOrigin = baseUrl ? baseUrl.replace(/\/$/, '') : '';
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      // A service with a token guards its publish endpoint, so the
+      // studio presents it.
+      if (serviceToken) headers['x-formio-token'] = serviceToken;
+
       const response = await fetch(`${serviceOrigin}/api/publish`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ slug, html: published.html }),
+        headers,
+        body: JSON.stringify({
+          slug,
+          html: published.html,
+          formId: form.id,
+          formToken: formToken || undefined,
+        }),
       });
       const body = (await response.json()) as { url?: string; message?: string };
       if (!response.ok) {
@@ -152,6 +195,40 @@ export function PublishPanel({
   return (
     <div className="fx-publish">
       <h4 className="fx-publish__title">Publish</h4>
+
+      <label className="fx-field">
+        <span className="fx-label">Form token (optional)</span>
+        <input
+          className="fx-input"
+          type="password"
+          value={formToken ?? ''}
+          onChange={(event) => onFormTokenChange(event.target.value)}
+          placeholder="leave empty for an open form"
+          autoComplete="off"
+        />
+        <span className="fx-hint">
+          A form with a token is private: only a submission carrying it is
+          accepted. It travels in the published document&rsquo;s link, so share
+          that link carefully.
+        </span>
+      </label>
+
+      <label className="fx-field">
+        <span className="fx-label">Service token (optional)</span>
+        <input
+          className="fx-input"
+          type="password"
+          value={serviceToken ?? ''}
+          onChange={(event) => onServiceTokenChange(event.target.value)}
+          placeholder="the service's own token, if it has one"
+          autoComplete="off"
+        />
+        <span className="fx-hint">
+          A service with a token guards the endpoint that publishes forms.
+          The token is kept for this session only &mdash; it is never written
+          to storage.
+        </span>
+      </label>
 
       <p className="fx-publish__note">
         A published form is a static document. It carries no runtime, so it can be

@@ -33,6 +33,13 @@ import {
   DEFAULT_NAMESPACE,
   type SubmissionStore,
 } from './submission-store.js';
+import { createTokenCheck, readToken, TOKEN_HEADER, type TokenCheck } from './auth.js';
+import { clientAddress, createRateLimiter, type RateLimiter } from './rate-limit.js';
+import {
+  createFormTokenRegistry,
+  FORM_TOKEN_PARAM,
+  type FormTokenRegistry,
+} from './form-tokens.js';
 
 /** The options a service is started with. */
 export interface ServiceOptions {
@@ -57,6 +64,25 @@ export interface ServiceOptions {
    * that get served.
    */
   publish?: (input: { slug: string; html: string }) => Promise<string>;
+  /**
+   * The token that guards the service's own endpoints.
+   *
+   * The endpoint that READS submissions and the endpoint that WRITES
+   * published files are yours; a published form and its submit
+   * endpoint are the public thing. So this token guards the first
+   * pair and never the second.
+   *
+   * With no token the service is OPEN, which is the right posture for
+   * `127.0.0.1` and the wrong one for anything else. The service
+   * says so when it starts.
+   */
+  adminToken?: string | undefined;
+  /**
+   * How many requests a client may make per minute.
+   *
+   * Defaults to 60. Set it to 0 to turn the limit off.
+   */
+  rateLimit?: number | undefined;
 }
 
 /** A running service. */
@@ -197,6 +223,14 @@ export function setPath(target: Record<string, unknown>, path: string, value: un
  * Starts the service.
  */
 export async function startService(options: ServiceOptions): Promise<Service> {
+  // The token that guards the service's own state, and the limit on
+  // how much a single client may send.
+  const token: TokenCheck = createTokenCheck({ expected: options.adminToken });
+  const formTokens: FormTokenRegistry = createFormTokenRegistry();
+  const rateLimit: RateLimiter = createRateLimiter({
+    limit: options.rateLimit ?? undefined,
+  });
+
   const server = createServer((request, response) => {
     void handle(request, response).catch((error: unknown) => {
       sendJson(response, 500, {
@@ -220,12 +254,49 @@ export async function startService(options: ServiceOptions): Promise<Service> {
 
     // --- the submission endpoint ---
     if (path === '/api/submissions' || path.startsWith('/api/submissions/')) {
+      // READING submissions is the service's own state, so it needs
+      // the token. ACCEPTING one is the public thing a published form
+      // does, so it does not.
+      const reading = (request.method ?? 'GET') !== 'POST';
+      if (reading && !token(readToken(request.headers, url.searchParams))) {
+        sendJson(response, 401, {
+          error: 'unauthorized',
+          message:
+            'Reading submissions needs the service token - send it as the ' +
+            `${TOKEN_HEADER} header, or as a token query parameter.`,
+        });
+        return;
+      }
+
+      // The submit endpoint is the one anybody can reach, so it is
+      // the one that needs a limit.
+      if (!reading) {
+        const verdict = rateLimit(clientAddress(request.socket.remoteAddress));
+        if (!verdict.allowed) {
+          response.writeHead(429, {
+            ...CORS_HEADERS,
+            'retry-after': String(verdict.retryAfterSeconds),
+          });
+          response.end();
+          return;
+        }
+      }
+
       await handleSubmissions(request, response, path);
       return;
     }
 
     // --- publish a form ---
     if (path === '/api/publish' && request.method === 'POST') {
+      if (!token(readToken(request.headers, url.searchParams))) {
+        sendJson(response, 401, {
+          error: 'unauthorized',
+          message:
+            'Publishing needs the service token - send it as the ' +
+            `${TOKEN_HEADER} header, or as a token query parameter.`,
+        });
+        return;
+      }
       await handlePublish(request, response);
       return;
     }
@@ -291,9 +362,14 @@ export async function startService(options: ServiceOptions): Promise<Service> {
     }
 
     const body = await readBody(request);
-    let parsed: { slug?: unknown; html?: unknown };
+    let parsed: { slug?: unknown; html?: unknown; formId?: unknown; formToken?: unknown };
     try {
-      parsed = JSON.parse(body) as { slug?: unknown; html?: unknown };
+      parsed = JSON.parse(body) as {
+        slug?: unknown;
+        html?: unknown;
+        formId?: unknown;
+        formToken?: unknown;
+      };
     } catch {
       sendJson(response, 400, { error: 'invalid_json', message: 'The body is not JSON.' });
       return;
@@ -301,6 +377,15 @@ export async function startService(options: ServiceOptions): Promise<Service> {
 
     const slug = typeof parsed.slug === 'string' ? parsed.slug : '';
     const html = typeof parsed.html === 'string' ? parsed.html : '';
+
+    // The form's own token, if it has one. This is what makes a
+    // form private without touching the SERVICE's token - the two are
+    // different things and travel differently.
+    const formId = typeof parsed.formId === 'string' ? parsed.formId : '';
+    const formToken = typeof parsed.formToken === 'string' ? parsed.formToken : undefined;
+    if (formId !== '') {
+      formTokens.register(formId, formToken);
+    }
 
     if (!slug) {
       sendJson(response, 400, { error: 'missing_slug', message: 'A published form needs a slug.' });
@@ -331,6 +416,23 @@ export async function startService(options: ServiceOptions): Promise<Service> {
     path: string,
   ): Promise<void> {
     const method = request.method ?? 'GET';
+
+    // A form with a token only accepts submissions carrying it.
+    //
+    // This is checked on the SUBMIT path, because the form's token
+    // is the form's own - not the service's - and the service's token
+    // deliberately does not travel to the person filling it in.
+    if (method === 'POST' && path === '/api/submissions') {
+      const url = new URL(request.url ?? '/', 'http://localhost');
+      const formId = url.searchParams.get('formId') ?? '';
+      if (!formTokens.accepts(formId, url.searchParams.get(FORM_TOKEN_PARAM) ?? undefined)) {
+        sendJson(response, 403, {
+          error: 'form_token_required',
+          message: 'This form needs its own link to accept a submission.',
+        });
+        return;
+      }
+    }
 
     // One submission.
     if (method === 'GET' && path !== '/api/submissions') {
@@ -439,7 +541,7 @@ export async function startService(options: ServiceOptions): Promise<Service> {
 const CORS_HEADERS: Record<string, string> = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
-  'access-control-allow-headers': 'content-type, x-form-id, x-form-name',
+  'access-control-allow-headers': 'content-type, x-form-id, x-form-name, x-formio-token',
   'access-control-max-age': '600',
 };
 
