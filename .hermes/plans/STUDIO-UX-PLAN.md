@@ -94,6 +94,13 @@ gate bites. A gate that passes before the work proves nothing.
 **The gates are local-only.** CI runs on Linux and has no Chromium, so the
 Python gates do not run in CI today. The vitest suite does.
 
+**The turn budget.** `goals.max_turns` is **60** in `E:\hermes\config.yaml`,
+which is comfortable for seven phases. The class default is 20, and a goal
+created without that setting would run out of turns around phase 3 — each
+phase spends several turns on implementation, the test, the mutation proof
+and the commit. The goal inherits the configured value; there is nothing to
+set per-goal.
+
 ---
 
 ## The measurements this plan is built on
