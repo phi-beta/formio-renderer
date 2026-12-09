@@ -26,6 +26,7 @@
 | F2 | `file`, `signature` and `survey` render | **built** | `0122ec5` |
 | D.5 | The service's security: a token for the service, a token for the form, a rate limit | **built** | `b2a71e4` |
 | D3 | The local-first compose bundle (the plan's shape 3) | **built** | `d54534b` |
+| F3 | The a11y gate covers the published document | **built** | pending |
 
 **Shape 2 — a hosted studio with accounts and a database — remains
 deliberately unstarted.** It is a product, not a feature, and

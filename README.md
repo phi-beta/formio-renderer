@@ -539,7 +539,7 @@ emitted bare into a JSON payload so the form never mounted.
 ```bash
 npm install
 npm run dev        # demo playground on http://127.0.0.1:5196/
-npm test           # 341 tests
+npm test           # 562 tests
 npm run typecheck
 npm run build      # type declarations + library build
 ```
@@ -558,6 +558,7 @@ string (a file, a signature and a survey).
 | `scripts/publish-check.py` | the published document works in a real browser (10-11 checks) |
 | `scripts/a11y-standalone-scan.py` | axe-core finds no violations (2/2 clean) |
 | `scripts/a11y-live-scan.py` | axe-core finds no violations in the React renderer or the studio (8/8 clean) |
+| `scripts/a11y-published-scan.py` | axe-core finds no violations in the document the service serves (2/2 clean) |
 | `tests/stylesheet.test.ts` | The stylesheets style the classes the renderer emits, and resolve every custom property they reference |
 
 ### The styling contract
