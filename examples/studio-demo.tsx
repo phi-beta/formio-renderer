@@ -42,8 +42,27 @@ const store = createSeededStore(createLocalStorageStore());
  */
 const templateStore = createLocalStorageTemplateStore();
 
+/**
+ * Where the SERVICE is.
+ *
+ * The studio publishes forms; the service serves them. In development
+ * the service runs on 8080 (see `npm run serve`), and the studio is
+ * on 5196. When the studio is served BY the service, this is the
+ * service's own origin.
+ */
+const SERVICE_URL =
+  (globalThis as { __FORMIO_SERVICE_URL__?: string }).__FORMIO_SERVICE_URL__ ??
+  (window.location.port === '5196' ? 'http://127.0.0.1:8080' : undefined);
+
 function StudioDemo(): ReactElement {
-  return <FormStudio store={store} templateStore={templateStore} registryName="Forms" />;
+  return (
+    <FormStudio
+      store={store}
+      templateStore={templateStore}
+      registryName="Forms"
+      serviceUrl={SERVICE_URL}
+    />
+  );
 }
 
 const container = document.getElementById('root');

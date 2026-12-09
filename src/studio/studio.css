@@ -1383,3 +1383,70 @@
 .fx-fieldset--nested .fx-legend {
   padding: 0 var(--fx-space-1, 4px);
 }
+
+
+/*
+  The publish panel.
+
+  It says where the published form will live, and shows the document
+  that will be served. The preview is a SANDBOXED iframe - the
+  published document is untrusted content by the time it is rendered
+  here, and it must not be able to reach the studio.
+*/
+
+.fx-publish {
+  margin-top: var(--fx-space-4, 16px);
+  padding-top: var(--fx-space-3, 12px);
+  border-top: 1px solid var(--fx-border-subtle, #e4e8ee);
+}
+
+.fx-publish__title {
+  margin: 0 0 var(--fx-space-2, 8px);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.fx-publish__note {
+  margin: 0 0 var(--fx-space-3, 12px);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: #55606d;
+}
+
+.fx-publish__url {
+  display: flex;
+  gap: var(--fx-space-2, 8px);
+  align-items: center;
+}
+
+.fx-publish__url .fx-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--fx-font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+}
+
+.fx-publish__error {
+  margin: var(--fx-space-2, 8px) 0 0;
+  font-size: 0.8125rem;
+  color: #721817;
+}
+
+.fx-publish__preview {
+  margin-top: var(--fx-space-3, 12px);
+}
+
+.fx-publish__preview summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  color: #55606d;
+}
+
+.fx-publish__frame {
+  width: 100%;
+  height: 420px;
+  margin-top: var(--fx-space-2, 8px);
+  border: 1px solid var(--fx-border-subtle, #e4e8ee);
+  border-radius: var(--fx-radius-sm, 4px);
+  background: #ffffff;
+}

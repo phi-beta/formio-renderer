@@ -21,6 +21,14 @@
       "types": "./dist/lib/react/index.d.ts",
       "default": "./dist/lib/react/index.js"
     },
+    "./studio": {
+      "types": "./dist/lib/studio/index.d.ts",
+      "default": "./dist/lib/studio/index.js"
+    },
+    "./server": {
+      "types": "./dist/lib/server/index.d.ts",
+      "default": "./dist/lib/server/index.js"
+    },
     "./catalogue": {
       "types": "./dist/lib/catalogue/index.d.ts",
       "default": "./dist/lib/catalogue/index.js"
@@ -47,7 +55,10 @@
     "check:standalone": "python scripts/standalone-check.py",
     "check:publish": "python scripts/publish-check.py",
     "a11y:scan": "python scripts/a11y-standalone-scan.py",
-    "lint": "tsc --noEmit -p tsconfig.test.json"
+    "lint": "tsc --noEmit -p tsconfig.test.json",
+    "serve": "npm run build:lib && node dist/lib/server/cli.js --port 8080",
+    "serve:dev": "tsx src/server/cli.ts --port 8080",
+    "build:studio": "vite build --config vite.studio.config.ts"
   },
   "dependencies": {
     "json-logic-js": "^2.0.5"

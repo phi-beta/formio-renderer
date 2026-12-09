@@ -32,11 +32,13 @@ import { CataloguePicker } from './CataloguePicker.js';
 import { TemplateManager } from './TemplateManager.js';
 import { NewTemplateDialog } from './NewTemplateDialog.js';
 import { PageTemplateEditor } from './PageTemplateEditor.js';
+import { PublishPanel } from './PublishPanel.js';
 import { PreviewPane } from './PreviewPane.js';
 import type { FormDefinition } from '../core/registry/registry.js';
 import type { FormStore } from '../core/registry/store.js';
 import type { TemplateStore } from '../core/registry/template-store.js';
 import { BUILT_IN_TEMPLATES } from '../core/theme/templates.js';
+import { PAGE_TEMPLATES } from '../core/template/page-templates.js';
 
 /** The authoring path the studio is currently using. */
 export type StudioMode = 'paste' | 'freeform' | 'generate';
@@ -72,6 +74,15 @@ export interface FormStudioProps {
   generate?: (brief: string) => Promise<unknown>;
   /** Called when the user submits a form from the preview. */
   onSubmit?: (form: FormDefinition, data: Record<string, unknown>) => void;
+  /**
+   * Where the SERVICE is reachable.
+   *
+   * The studio publishes forms but does not serve them - the service
+   * does. This is the base URL the service is at, so the publish
+   * panel can show the URL a published form will have. When it is
+   * not given, the panel shows the path only.
+   */
+  serviceUrl?: string | undefined;
   /** Extra class on the wrapping element. */
   className?: string;
 }
@@ -90,6 +101,7 @@ export function FormStudio({
   templates = BUILT_IN_TEMPLATES,
   generate,
   onSubmit,
+  serviceUrl,
   className,
 }: FormStudioProps): ReactNode {
   const registryOptions = useMemo<UseRegistryOptions>(
@@ -321,6 +333,25 @@ export function FormStudio({
                 onChange={(pageTemplate) => {
                   void registry.update(selected.id, { pageTemplate });
                 }}
+              />
+
+              {/*
+                PUBLISHING. A published form is a static document, and
+                this panel says where it will live. The document is
+                produced by the same `publishDocument` the command
+                line uses, so the two are the same bytes.
+              */}
+              <PublishPanel
+                form={selected}
+                template={availableTemplates.find(
+                  (candidate) => candidate.id === selected.templateId,
+                )}
+                pageTemplates={PAGE_TEMPLATES}
+                pageTemplateId={selected.pageTemplate}
+                onPageTemplateChange={(pageTemplate) => {
+                  void registry.update(selected.id, { pageTemplate });
+                }}
+                baseUrl={serviceUrl}
               />
             </>
           ) : null}

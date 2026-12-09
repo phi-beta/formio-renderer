@@ -10,3 +10,13 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# The service's runtime state.
+#
+# `.formio-data` holds the submissions the service received - real
+# data from real people, and not something to publish.
+.formio-data/
+# `published` holds the documents the service writes. They are
+# OUTPUT, produced by publishing a form, and each one belongs to
+# whoever published it rather than to the project.
+published/

@@ -22,3 +22,5 @@ export {
   type UseTemplateRegistryValue,
 } from './useTemplateRegistry.js';
 export { PageTemplateEditor, type PageTemplateEditorProps } from './PageTemplateEditor.js';
+export { CataloguePicker, type CataloguePickerProps } from './CataloguePicker.js';
+export { PublishPanel, type PublishPanelProps } from './PublishPanel.js';
