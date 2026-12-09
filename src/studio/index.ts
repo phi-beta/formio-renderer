@@ -14,6 +14,10 @@ export { GeneratePanel, type GeneratePanelProps } from './GeneratePanel.js';
 export { TemplatePicker, type TemplatePickerProps, TemplateSwatch } from './TemplatePicker.js';
 export { TemplateManager, type TemplateManagerProps } from './TemplateManager.js';
 export { NewTemplateDialog, type NewTemplateDialogProps } from './NewTemplateDialog.js';
+export {
+  DiscardChangesDialog,
+  type DiscardChangesDialogProps,
+} from './DiscardChangesDialog.js';
 export { PreviewPane, type PreviewPaneProps } from './PreviewPane.js';
 export { useRegistry, type UseRegistryOptions, type UseRegistryValue } from './useRegistry.js';
 export {

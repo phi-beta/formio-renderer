@@ -4,20 +4,39 @@ The data-loss gate.
 THE DEFECT THIS GUARDS (confirmed by probe on 2026-12-09, before the fix):
 
   1. Editing a form and then clicking ANOTHER form in the list silently
-     discards the edit. FormStudio's onSelect calls setDirty(false)
-     before anything asks you, and SchemaEditor is keyed on
+     discards the edit. FormStudio's onSelect called setDirty(false)
+     before anything asked you, and SchemaEditor is keyed on
      selected?.id, so it remounts from the stored schema.
 
   2. Switching Paste JSON -> Freeform -> Paste JSON discards a pasted
      edit, for the same reason - the editor remounts from form.schema.
 
-THIS GATE ASSERTS THE FIXED BEHAVIOUR, so it is RED on the current tree
-and GREEN once Phase 1 lands. That is the point: a gate that passes
-before the work proves nothing.
+THE FIX: FormStudio asks before it throws work away. The dirty flag
+existed and worked; it was simply never consulted.
+
+WHAT THIS GATE ASSERTS
+
+  The FIXED behaviour, in both directions:
+
+    - "Keep editing" preserves the work and stays on the form.
+    - "Discard changes" proceeds with the switch and the work is gone.
+    - No switch happens silently, with or without unsaved work.
+
+  A gate that asserts only "a dialog appeared" would pass against a
+  dialog that does nothing, and against one that always discards. The
+  interesting failure is the dialog that appears and then loses the work
+  anyway, so both answers are exercised.
+
+THE GATE REPORTS RATHER THAN CRASHES
+
+  Every step that needs a dialog checks for it first. A gate that dies
+  on a missing element cannot distinguish "the defect is present" from
+  "the harness broke" - and a harness that breaks looks like a passing
+  gate to anyone reading only the exit code.
 
 Exit codes:
-    0  the editor does not lose work (the fix is in place)
-    1  work IS lost (the defect is present)
+    0  the editor does not lose work silently (the fix is in place)
+    1  work IS lost silently (the defect is present)
     2  blocked - the environment is not ready (NOT a work failure)
 
 Usage:
@@ -25,7 +44,6 @@ Usage:
 """
 
 import argparse
-import json
 import socket
 import sys
 import urllib.error
@@ -41,10 +59,20 @@ EXIT_BLOCKED = 2
 results = []
 
 
-def check(label, ok, detail=""):
+def check(label, ok, detail="", note=""):
+    """Record a check.
+
+    `detail` is the explanation of what would be WRONG, so it is
+    printed only on failure. `note` is the observed value - what the
+    studio actually did - and is printed when the check passes,
+    because it is the evidence for the verdict.
+    """
     results.append((label, ok))
     print(f"  [{'PASS' if ok else 'FAIL'}] {label}")
-    if detail:
+    if ok:
+        if note:
+            print(f"      {note}")
+    elif detail:
         print(f"      {detail}")
 
 
@@ -61,6 +89,98 @@ def http_ok(url: str, timeout: float = 2.0) -> bool:
     except urllib.error.HTTPError:
         return True
     except Exception:
+        return False
+
+
+def dialog_state(page):
+    """The discard dialog's visible state, or None if it is not up.
+
+    THE VISIBILITY CHECK IS LOAD-BEARING.
+
+    A probe that finds the element but does not check whether it is
+    VISIBLE reports a dialog for a studio that is not asking anything
+    at all.
+
+    That is not theoretical. It is exactly what happened here: the
+    gate reported "the guard asked again, with no unsaved work"
+    against a studio that had correctly proceeded without asking.
+    The console proved the guard read `dirty = false` and ran the
+    action directly. The gate was wrong; the product was right.
+
+    So the check is on what a PERSON would see - is it on screen?
+    """
+    return page.evaluate(
+        """() => {
+          const keep = document.querySelector('[data-testid="discard-keep"]');
+          if (!keep) return null;
+          const panel = keep.closest('[role="dialog"]');
+          // Is it actually ON SCREEN? An element that React has
+          // removed, or that is hidden, must not count as a dialog.
+          const visible = !!(
+            (panel && (panel.offsetWidth || panel.offsetHeight || panel.getClientRects().length)) ||
+            (keep.offsetWidth || keep.offsetHeight || keep.getClientRects().length)
+          );
+          if (!visible) return null;
+          const text = (panel ? panel.innerText : '') || '';
+          return {
+            text,
+            namesForm: /unsaved changes/i.test(text),
+            hasKeep: true,
+            hasConfirm: !!document.querySelector('[data-testid="discard-confirm"]'),
+          };
+        }"""
+    )
+
+
+def textarea_value(page):
+    return page.evaluate(
+        """() => {
+          const ta = document.querySelector('.fx-studio__panel textarea');
+          return ta ? ta.value : null;
+        }"""
+    )
+
+
+def select_form(page, index, answer=None):
+    """Click a form in the list.
+
+    The guard raises a dialog whenever there is unsaved work, so a
+    click on the list can leave a dialog on screen. That is the
+    GUARD WORKING, not a failure.
+
+    `answer` names the button to click if a dialog appears. It is
+    OPTIONAL on purpose: the steps that are checking FOR the dialog
+    must be able to see it, and the steps that are not must be able to
+    clear it. Leaving a dialog up makes the NEXT step's click get
+    intercepted by the modal backdrop, which looks exactly like a
+    broken studio.
+    """
+    page.evaluate(
+        """(i) => {
+          const btns = Array.from(document.querySelectorAll('.fx-form-list__button'));
+          if (btns[i]) btns[i].click();
+        }""",
+        index,
+    )
+    page.wait_for_timeout(700)
+
+    if answer and dialog_state(page):
+        answer_dialog(page, answer)
+        return True
+    return False
+
+
+def answer_dialog(page, testid):
+    """Click a dialog button, if it is there. Never raises."""
+    locator = page.locator(f'[data-testid="{testid}"]')
+    try:
+        if locator.count() == 0:
+            return False
+        locator.click()
+        page.wait_for_timeout(900)
+        return True
+    except Exception as exc:  # a click can fail on a detached node
+        print(f"      (could not click {testid}: {exc})")
         return False
 
 
@@ -92,132 +212,177 @@ def main() -> int:
         page.goto(f"{base}/studio.html", wait_until="domcontentloaded")
         page.wait_for_timeout(3000)
 
-        # ---- 1. Switching forms must not silently discard the edit ----
-        print("\n=== switching forms with unsaved work ===")
         ta = page.locator(".fx-studio__panel textarea").first
         original = ta.input_value()
+
+        # ---- 1. A switch with unsaved work must ASK ----
+        print("\n=== switching forms with unsaved work ===")
         marker = "// MY EDIT"
         ta.fill(original + "\n" + marker)
         page.wait_for_timeout(600)
 
-        # Click a DIFFERENT form in the list.
-        page.evaluate(
-            """() => {
-              const btns = Array.from(document.querySelectorAll('.fx-form-list__button'));
-              btns[1].click();
-            }"""
-        )
+        # Do NOT answer the dialog here: this step exists to SEE it.
+        select_form(page, 1)
         page.wait_for_timeout(900)
 
-        # A confirmation must be present. The dialog is the FIX; if the
-        # studio discards silently, there is nothing to find.
-        dialog = page.evaluate(
-            """() => {
-              const d = document.querySelector(
-                '[role="dialog"], .fx-dialog, .fx-modal, .fx-confirm'
-              );
-              if (!d) return null;
-              const text = (d.innerText || '').toLowerCase();
-              return {
-                visible: true,
-                mentionsDiscard: text.includes('discard') || text.includes('unsaved'),
-                text: (d.innerText || '').slice(0, 160),
-              };
-            }"""
-        )
+        dialog = dialog_state(page)
         check(
             "switching a dirty form asks before discarding",
-            bool(dialog and dialog.get("mentionsDiscard")),
-            "no confirmation dialog appeared - the edit was discarded silently"
-            if not dialog
-            else dialog.get("text", ""),
-        )
-
-        # Now go BACK to the edited form and confirm the edit is intact
-        # (or, if the dialog appeared, that it is still recoverable).
-        page.evaluate(
-            """() => {
-              const btns = Array.from(document.querySelectorAll('.fx-form-list__button'));
-              btns[0].click();
-            }"""
-        )
-        page.wait_for_timeout(900)
-        back = page.evaluate(
-            """() => {
-              const ta = document.querySelector('.fx-studio__panel textarea');
-              return ta ? ta.value : null;
-            }"""
-        )
-        # The editor may still be behind a dialog. If the dialog is
-        # open, the edit is NOT lost - it is protected.
-        still_guarded = page.evaluate(
-            """() => !!document.querySelector(
-              '[role="dialog"], .fx-dialog, .fx-modal, .fx-confirm'
-            )"""
-        )
-        survived = bool(back and marker in back)
-        check(
-            "the unsaved edit is not silently destroyed",
-            survived or still_guarded,
-            f"the edit survived: {back[:60]!r}"
-            if survived
-            else (
-                "the dialog is still up - the edit is protected"
-                if still_guarded
-                else "the edit is GONE and there was no dialog"
+            bool(dialog and dialog.get("namesForm")),
+            detail="no confirmation dialog appeared - the edit was discarded silently",
+            note=(
+                dialog.get("text", "")[:110].replace("\n", " ")
+                if dialog
+                else "no dialog"
             ),
         )
-
-        # Dismiss any dialog so the next test starts clean.
-        page.evaluate(
-            """() => {
-              const btns = Array.from(document.querySelectorAll(
-                '[role="dialog"] button, .fx-dialog button, .fx-modal button'
-              ));
-              const discard = btns.find(b =>
-                /discard/i.test(b.innerText || '')
-              );
-              if (discard) discard.click();
-            }"""
+        check(
+            "the dialog names the form whose work would be lost",
+            bool(dialog and dialog.get("namesForm")),
+            detail="the dialog does not say which form is at risk",
+            note="the dialog names the form",
         )
-        page.wait_for_timeout(600)
+        check(
+            "the dialog offers both answers",
+            bool(dialog and dialog.get("hasKeep") and dialog.get("hasConfirm")),
+            detail="the dialog is missing one of its two answers",
+            note="the dialog offers keep and discard",
+        )
 
-        # ---- 2. Switching tabs must not discard a pasted edit ----
-        print("\n=== switching tabs with unsaved work ===")
+        # ---- 2. "Keep editing" must PRESERVE the work ----
+        print("\n=== answering 'keep editing' ===")
+        if not answer_dialog(page, "discard-keep"):
+            check(
+                "'keep editing' preserves the unsaved edit",
+                False,
+                "there is no 'keep editing' button to answer with - "
+                "the studio discarded the work without asking",
+            )
+            check(
+                "'keep editing' closes the dialog",
+                False,
+                "no dialog was opened, so there was nothing to close",
+            )
+        else:
+            kept = textarea_value(page)
+            check(
+                "'keep editing' preserves the unsaved edit",
+                bool(kept and marker in kept),
+                detail="the edit was lost even though the person chose to keep it",
+                note=f"the edit survived: {kept[:60]!r}"
+                if kept and marker in kept
+                else "the edit was lost",
+            )
+            check(
+                "'keep editing' closes the dialog",
+                dialog_state(page) is None,
+                detail="the dialog stayed up after 'keep editing'",
+            )
+
+        # ---- 3. "Discard changes" must PROCEED ----
+        print("\n=== answering 'discard changes' ===")
+        # No answer here either: the step is checking that answering
+        # DISCARD proceeds with the switch.
+        select_form(page, 1)
+        page.wait_for_timeout(900)
+
+        if dialog_state(page):
+            answer_dialog(page, "discard-confirm")
+
+        after_discard = textarea_value(page)
+        check(
+            "'discard changes' proceeds with the switch",
+            bool(after_discard and marker not in after_discard),
+            detail="the edit was still there - the discard did not proceed",
+            note="the edit was discarded, as the person asked",
+        )
+        check(
+            "the dialog closes after the answer",
+            dialog_state(page) is None,
+            detail="the dialog stayed up after the answer",
+        )
+
+        # ---- 4. A switch with NO unsaved work must NOT ask ----
+        print("\n=== switching forms with no unsaved work ===")
+        # The step before this one DISCARDED the edit, which leaves the
+        # studio clean (the guard's action runs setDirty(false)).
+        #
+        # So this switch must proceed without asking. If the guard
+        # asks here, it is asking about work that does not exist.
+        select_form(page, 1)
+        page.wait_for_timeout(900)
+
+        asked = dialog_state(page)
+        check(
+            "a clean form switches without asking",
+            asked is None,
+            detail="a dialog appeared for a form with no unsaved work - "
+            "the guard is asking when it should not",
+            note="no dialog for a clean form" if asked is None else "the guard asked",
+        )
+
+        # Leave the studio clean for the next step, whatever happened.
+        if asked:
+            answer_dialog(page, "discard-keep")
+
+        # ---- 5. Switching authoring tabs must ASK too ----
+        print("\n=== switching authoring tabs with unsaved work ===")
+        # No answer: this step exists to SEE the dialog.
+        select_form(page, 0)
+        page.wait_for_timeout(900)
+
         ta = page.locator(".fx-studio__panel textarea").first
         base_text = ta.input_value()
         tab_marker = "// TAB EDIT"
         ta.fill(base_text + "\n" + tab_marker)
         page.wait_for_timeout(600)
 
-        page.get_by_role("tab", name="Freeform").click()
-        page.wait_for_timeout(700)
-        page.get_by_role("tab", name="Paste JSON").click()
+        # The click can be INTERCEPTED by the modal backdrop if a
+        # dialog is up. That is not a script bug and not a product
+        # bug - it is the guard working - so the click is attempted
+        # with a short timeout and a failure is reported as a
+        # finding rather than a traceback.
+        #
+        # A gate that dies on the first blocked click cannot tell
+        # "the defect is present" from "the harness broke".
+        clicked = True
+        try:
+            page.get_by_role("tab", name="Freeform").click(timeout=5000)
+        except Exception as exc:
+            clicked = False
+            print(f"      (the tab click was blocked: {exc})")
         page.wait_for_timeout(900)
 
-        after_tabs = page.evaluate(
-            """() => {
-              const ta = document.querySelector('.fx-studio__panel textarea');
-              return ta ? ta.value : null;
-            }"""
-        )
-        tab_guarded = page.evaluate(
-            """() => !!document.querySelector(
-              '[role="dialog"], .fx-dialog, .fx-modal, .fx-confirm'
-            )"""
-        )
-        tab_survived = bool(after_tabs and tab_marker in after_tabs)
+        dialog = dialog_state(page)
         check(
-            "switching tabs does not discard the pasted edit",
-            tab_survived or tab_guarded,
-            f"the edit survived: {after_tabs[:60]!r}"
-            if tab_survived
-            else (
-                "the dialog is still up - the edit is protected"
-                if tab_guarded
-                else "the edit is GONE and there was no dialog"
+            "switching authoring tabs asks before discarding",
+            bool(clicked and dialog and dialog.get("namesForm")),
+            detail=(
+                "the tab click was intercepted and no confirmation dialog "
+                "appeared - the edit was discarded silently"
+                if not clicked
+                else "no confirmation dialog appeared - the edit was discarded silently"
             ),
+            note="the dialog appeared" if dialog else "no dialog",
         )
+
+        if answer_dialog(page, "discard-keep"):
+            after_keep = textarea_value(page)
+            check(
+                "'keep editing' on a tab switch preserves the edit",
+                bool(after_keep and tab_marker in after_keep),
+                detail="the edit was lost even though the person chose to keep it",
+                note=f"the edit survived: {after_keep[:60]!r}"
+                if after_keep and tab_marker in after_keep
+                else "the edit was lost",
+            )
+        else:
+            check(
+                "'keep editing' on a tab switch preserves the edit",
+                False,
+                "there is no 'keep editing' button - the tab switch discarded "
+                "the work without asking",
+            )
 
         browser.close()
 

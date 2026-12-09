@@ -20,7 +20,7 @@
  * list), and GENERATE (a natural-language brief via an LLM).
  */
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRegistry, type UseRegistryOptions } from './useRegistry.js';
 import { useTemplateRegistry } from './useTemplateRegistry.js';
 import { FormList } from './FormList.js';
@@ -29,6 +29,7 @@ import { FreeformEditor } from './FreeformEditor.js';
 import { GeneratePanel } from './GeneratePanel.js';
 import { TemplatePicker } from './TemplatePicker.js';
 import { CataloguePicker } from './CataloguePicker.js';
+import { DiscardChangesDialog } from './DiscardChangesDialog.js';
 import { catalogueTemplatesFor } from '../catalogue/catalogue-templates.js';
 import { type CatalogueBrand, type ThemeMode } from '../catalogue/index.js';
 import { TemplateManager } from './TemplateManager.js';
@@ -141,6 +142,51 @@ export function FormStudio({
   const [mode, setMode] = useState<StudioMode>('paste');
   const [dirty, setDirty] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(true);
+
+  /*
+   * The discard guard.
+   *
+   * THE DEFECT THIS FIXES: switching to another form, or switching
+   * authoring method, unmounted the editor and threw away whatever was
+   * in it — silently. The dirty flag existed and worked; it was simply
+   * never consulted. `onSelect` called `setDirty(false)` before
+   * anything asked the person, and `<SchemaEditor key={selected?.id}>`
+   * remounts the editor, discarding its local state.
+   *
+   * WHY A PENDING ACTION RATHER THAN A CHECK AT EACH CALL SITE
+   *
+   * The action that would discard the work is known at the moment the
+   * person asks for it, but the ANSWER arrives later, from a dialog. So
+   * the action is parked here and replayed on "Discard changes". That
+   * means the guard covers every path out of the editor by
+   * construction — a new call site cannot forget to consult it — rather
+   * than by remembering to check at each of the places that would
+   * unmount the editor.
+   */
+  const pendingActionRef = useRef<(() => void) | null>(null);
+  const [discardPrompt, setDiscardPrompt] = useState(false);
+
+  /**
+   * Run an action that would discard unsaved work — or ask first.
+   */
+  const confirmDiscard = useCallback(
+    (action: () => void) => {
+      if (!dirty) {
+        action();
+        return;
+      }
+      pendingActionRef.current = action;
+      setDiscardPrompt(true);
+    },
+    [dirty],
+  );
+
+  const resolveDiscard = useCallback((discard: boolean) => {
+    const action = pendingActionRef.current;
+    pendingActionRef.current = null;
+    setDiscardPrompt(false);
+    if (discard && action) action();
+  }, []);
   // The two tokens, kept for the session only.
   //
   // A token in local storage is a token in a file anybody can read,
@@ -253,8 +299,14 @@ export function FormStudio({
             forms={registry.forms}
             selectedId={selectedId}
             onSelect={(id) => {
-              setSelectedId(id);
-              setDirty(false);
+              /*
+               * Selecting a different form unmounts the editor, so the
+               * guard asks first when there is unsaved work.
+               */
+              confirmDiscard(() => {
+                setSelectedId(id);
+                setDirty(false);
+              });
             }}
             onDelete={handleDelete}
           />
@@ -271,7 +323,19 @@ export function FormStudio({
                 aria-selected={mode === value}
                 aria-controls={`fx-panel-${value}`}
                 className={`fx-tab-button${mode === value ? ' fx-tab-button--active' : ''}`}
-                onClick={() => setMode(value)}
+                onClick={() => {
+                  /*
+                   * Switching authoring method unmounts the current
+                   * editor, so the guard asks first when there is
+                   * unsaved work.
+                   *
+                   * This is the most likely accidental action in the
+                   * studio — a person clicks "Freeform" to see the
+                   * structured view of what they just pasted, and the
+                   * paste is gone.
+                   */
+                  confirmDiscard(() => setMode(value));
+                }}
               >
                 {value === 'paste' ? 'Paste JSON' : value === 'freeform' ? 'Freeform' : 'Generate with AI'}
               </button>
@@ -453,6 +517,21 @@ export function FormStudio({
         <p className="fx-studio__dirty" role="status">
           Unsaved changes.
         </p>
+      ) : null}
+
+      {/*
+        The discard guard's dialog.
+
+        It sits with the other modal rather than inside the grid, so it
+        is not laid out by the grid's columns and is not affected by
+        how tall the studio's content happens to be.
+      */}
+      {discardPrompt ? (
+        <DiscardChangesDialog
+          formName={selected?.name}
+          onDiscard={() => resolveDiscard(true)}
+          onKeep={() => resolveDiscard(false)}
+        />
       ) : null}
 
       {creatingTemplate ? (

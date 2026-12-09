@@ -36,9 +36,32 @@ export function PreviewPane({ form, templates, onSubmit }: PreviewPaneProps): Re
 
   return (
     <div className="fx-preview">
+      {/*
+        The form's name, as an h2.
+
+        The renderer would have rendered it as an h1, but the studio's
+        own title is already an h1 and this preview is a child of the
+        studio's chrome - a second h1 on the page is a document
+        outline that lies about the structure. The name still belongs
+        on screen, because a person looking at the preview needs to
+        know which form they are looking at.
+      */}
+      <h2 className="fx-preview__title">{form.name}</h2>
+
       <FormRenderer
         schema={form.schema}
         template={template}
+        /*
+         * The form's own name is a heading in a standalone form, but
+         * inside the studio it would be a SECOND h1 on the page - the
+         * studio's title is already an h1, and the preview is a child
+         * of the studio's chrome, not a page of its own.
+         *
+         * The name is still worth showing, so it is rendered here as
+         * an h2 under the studio's heading, and the renderer's own
+         * title is suppressed.
+         */
+        hideTitle
         onSubmit={(data) => {
           setSubmitted(data);
           onSubmit?.(data);

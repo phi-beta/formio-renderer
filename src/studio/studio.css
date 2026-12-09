@@ -937,6 +937,20 @@
   margin-top: 16px;
 }
 
+/*
+ * The previewed form's name.
+ *
+ * The renderer used to render this as an h1, which put two h1s on the
+ * studio page. It is an h2 here: the preview is a child of the
+ * studio's chrome, and the studio's own title is the page's h1.
+ */
+.fx-preview__title {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--fx-text, #14181f);
+}
+
 .fx-preview__summary {
   font-size: 0.8125rem;
   font-weight: 600;
@@ -1200,6 +1214,23 @@
   margin: 0 0 var(--fx-space-4, 16px);
   font-size: 1.1rem;
   font-weight: 700;
+  color: var(--fx-text, #14181f);
+}
+
+/*
+ * A confirmation dialog is a question, not a form. It carries two
+ * sentences and two buttons, so it is narrower than a dialog that
+ * carries a form - and it must not look like one, or the eye reads it
+ * as "fill this in" rather than "answer this".
+ */
+.fx-modal__panel--narrow {
+  width: min(440px, 100%);
+}
+
+.fx-modal__body {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
   color: var(--fx-text, #14181f);
 }
 

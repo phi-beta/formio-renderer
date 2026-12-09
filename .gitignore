@@ -23,3 +23,11 @@ published/
 # The bundle's local settings - the service's token, mostly. A file
 # with a secret in it does not belong in the repository.
 .env.compose
+
+# Python's bytecode cache.
+#
+# The gates in `scripts/` are imported by the probes that check
+# them, so a `__pycache__` appears next to them. It is build
+# output, not source.
+__pycache__/
+*.pyc

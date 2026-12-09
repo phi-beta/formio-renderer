@@ -102,6 +102,45 @@ def scan(page, mode):
 
 
 def _click(page, selector):
+    """Prepare a surface.
+
+    Most prepare steps are a click on a control. Two of them are not,
+    and they are named so rather than hidden behind a clever selector:
+
+      __type_edit__           type into the JSON editor, so the guard
+                              has something to protect
+      __select_other_form__   click a different form in the list, which
+                              is what raises the discard dialog
+    """
+    if selector == "__type_edit__":
+        ta = page.locator(".fx-studio__panel textarea").first
+        if ta.count() == 0:
+            return False
+        # The edit must keep the JSON VALID. An invalid JSON makes the
+        # paste editor render its Problems panel, and then the scan
+        # measures that panel rather than the dialog - which is how a
+        # pre-existing heading bug in the Issues panel got attributed
+        # to the dialog.
+        original = ta.input_value() or ""
+        try:
+            data = json.loads(original)
+            data["title"] = f"{data.get('title', 'Form')} (edited)"
+            ta.fill(json.dumps(data, indent=2))
+        except Exception:
+            return False
+        page.wait_for_timeout(500)
+        return True
+
+    if selector == "__select_other_form__":
+        page.evaluate(
+            """() => {
+              const btns = Array.from(document.querySelectorAll('.fx-form-list__button'));
+              if (btns[1]) btns[1].click();
+            }"""
+        )
+        page.wait_for_timeout(800)
+        return page.locator('[data-testid="discard-keep"]').count() > 0
+
     locator = page.locator(selector).first
     if locator.count() == 0:
         return False
@@ -130,6 +169,22 @@ SURFACES = [
         "name": "the studio's freeform editor",
         "path": "/studio.html",
         "prepare": [("aside button:has-text('Write my own')", "the freeform editor")],
+    },
+    {
+        # The discard guard's dialog. It is a NEW modal surface, and a
+        # modal that is never scanned is a modal whose contrast,
+        # labelling and focus behaviour are unverified.
+        #
+        # Reaching it needs an unsaved edit first - the guard only
+        # appears when there is something to lose - so the prepare
+        # sequence is: type into the editor, then click another form.
+        "name": "the studio's discard-confirmation dialog",
+        "path": "/studio.html",
+        "prepare": [
+            ("textarea", "the JSON editor"),
+            ("__type_edit__", "an unsaved edit"),
+            ("__select_other_form__", "the discard dialog"),
+        ],
     },
 ]
 
