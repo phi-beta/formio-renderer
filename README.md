@@ -64,6 +64,20 @@ at all.
 npm run dev            # http://127.0.0.1:5196/
 ```
 
+On Windows there are `start.bat` and `stop.bat` at the project root, per
+the workspace convention:
+
+```bat
+start.bat              start the dev server (both pages) in the foreground
+start.bat /background  start it in a new window and return
+start.bat /port 8080   serve on a different port
+stop.bat               stop whatever is on the port
+```
+
+The port lives in `.dev-port` (a one-line mirror of the workspace
+registry at `E:\GitHub\.dev-ports.json`, which is the source of truth).
+A test pins the mirror to `package.json`, so the two cannot drift apart.
+
 | Page | What it is |
 |---|---|
 | `/` | The renderer demo — what a form looks like to a person filling it in |
@@ -459,7 +473,7 @@ emitted bare into a JSON payload so the form never mounted.
 ```bash
 npm install
 npm run dev        # demo playground on http://127.0.0.1:5196/
-npm test           # 224 tests
+npm test           # 341 tests
 npm run typecheck
 npm run build      # type declarations + library build
 ```
