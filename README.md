@@ -83,6 +83,14 @@ A test pins the mirror to `package.json`, so the two cannot drift apart.
 | `/` | The renderer demo — what a form looks like to a person filling it in |
 | `/studio.html` | **The studio** — the management interface |
 
+The studio has been **assessed for usability**, and the findings and the
+plan that follows from them are in
+[`docs/studio-ui-assessment.md`](docs/studio-ui-assessment.md) and
+[`.hermes/plans/STUDIO-UX-PLAN.md`](.hermes/plans/STUDIO-UX-PLAN.md). The
+assessment found two data-loss bugs (switching form or tab discards unsaved
+work) and a right column that is 6,157 px tall with the preview last in it.
+The plan has seven phases; none are built yet.
+
 The studio manages **multiple forms, each in its own JSON**:
 
 - **Form list** — every registered form, with its delete control.
