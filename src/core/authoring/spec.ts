@@ -129,6 +129,16 @@ export interface FieldSpec {
   description?: string | undefined;
   /** The allowed values, for `select`, `radio` and `selectboxes`. */
   options?: string[] | undefined;
+  /**
+   * The questions of a `survey`, and the options they are answered from.
+   *
+   * A survey is the one type with TWO lists of label/value pairs, and
+   * they are not interchangeable: the questions are what is asked, and
+   * the options are what each answer may be. `options` carries the
+   * options (the same field a `radio` uses); `questions` carries the
+   * questions.
+   */
+  questions?: { label: string; value?: string | undefined }[] | undefined;
   /** The field's placeholder. */
   placeholder?: string | undefined;
   /** A validation rule, by name. */

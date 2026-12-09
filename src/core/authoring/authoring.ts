@@ -382,8 +382,18 @@ function buildFieldComponent(
   if (field.max !== undefined) validate.max = field.max;
   if (Object.keys(validate).length > 0) component.validate = validate;
 
+  // A survey is the one type whose `values` are OPTIONS and whose
+  // `questions` are the questions themselves - two different lists,
+  // with the same shape. So a survey's options go in `values`, and
+  // its questions - named on the spec - go in `questions`.
   if (field.options && field.options.length > 0) {
     component.values = field.options.map((option) => ({ label: option, value: slug(option) }));
+  }
+  if (type === 'survey' && field.questions && field.questions.length > 0) {
+    component.questions = field.questions.map((question) => ({
+      label: question.label,
+      value: question.value ?? slug(question.label),
+    }));
   }
 
   // A nested field holds an object in the submission; its children

@@ -14,6 +14,7 @@
  */
 
 import { fieldA11y } from '../a11y/field-a11y.js';
+import { surveyAnswers, surveyOptions, surveyQuestions } from '../inputs/special-values.js';
 import type { FormNode, FormIR } from '../schema/ir.js';
 import { evaluateVisibility } from '../conditional/evaluate.js';
 import { getPath } from '../submission/path.js';
@@ -241,6 +242,65 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
       }
       case 'hidden': {
         // A hidden field carries a value but shows nothing.
+        break;
+      }
+      case 'file': {
+        // A static document has no upload endpoint and no JavaScript,
+        // so the browser hands the server the FILE'S NAME, not the
+        // file. A static form's file field is therefore a way of
+        // collecting a file NAME - useful, and honest about what it
+        // is, which is more than a text input pretending to be a
+        // file input would be.
+        const multiple = node.raw['multiple'] === true;
+        parts.push(
+          `<input class="fx-input fx-file" type="file" ${common.join(' ')}${multiple ? ' multiple' : ''}${required ? ' required' : ''}>`,
+        );
+        break;
+      }
+      case 'signature': {
+        // A signature needs a drawing surface, which needs
+        // JavaScript. A static document cannot draw, so it offers the
+        // person's typed name as the signature - the same value, in
+        // the same field, without the drawing.
+        parts.push(
+          `<input class="fx-input fx-signature-input" type="text" ${common.join(' ')} value="${escape(currentText)}"${required ? ' required' : ''}>`,
+        );
+        break;
+      }
+      case 'survey': {
+        // A survey's answers are a map from each question's value to
+        // the chosen answer. Without JavaScript, each question is its
+        // own radio group, and the group's NAME is the question's
+        // value - which is what the submission carries.
+        const questions = surveyQuestions(node.raw);
+        const answers = surveyAnswers(current);
+        const options = surveyOptions(node.raw);
+        const groups = questions
+          .map((question, questionIndex) => {
+            const groupName = `${a11y.inputId}-q${questionIndex}`;
+            const chosen = answers[question.value];
+            const choices = options
+              .map((option, optionIndex) => {
+                const optionId = `${groupName}-${optionIndex}`;
+                return (
+                  `<div class="fx-choice">` +
+                  `<input type="radio" id="${escape(optionId)}" name="${escape(groupName)}" value="${escape(option.value)}"${chosen === option.value ? ' checked' : ''}>` +
+                  `<label class="fx-choice-label" for="${escape(optionId)}">${escape(option.label)}</label>` +
+                  `</div>`
+                );
+              })
+              .join('');
+            return (
+              `<fieldset class="fx-survey__question">` +
+              `<legend class="fx-survey__question-label">${escape(question.label)}</legend>` +
+              `<div class="fx-survey__options">${choices}</div>` +
+              `</fieldset>`
+            );
+          })
+          .join('');
+        parts.push(
+          `<div class="fx-survey"${describedBy ? ` aria-describedby="${escape(describedBy)}"` : ''}>${groups}</div>`,
+        );
         break;
       }
       default: {

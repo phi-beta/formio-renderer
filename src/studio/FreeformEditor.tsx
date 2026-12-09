@@ -69,6 +69,9 @@ const OFFERED_TYPES: SupportedComponentType[] = [
   'datetime',
   'day',
   'time',
+  'file',
+  'signature',
+  'survey',
   'hidden',
 ];
 
@@ -397,7 +400,7 @@ function FieldOptions({
           />
         </label>
 
-        {CHOICE_TYPES.includes(type) ? (
+        {CHOICE_TYPES.includes(type) || type === 'survey' ? (
           <label className="fx-field fx-field--grow">
             <span className="fx-label">Options (one per line)</span>
             <textarea
@@ -413,6 +416,32 @@ function FieldOptions({
                 })
               }
             />
+          </label>
+        ) : null}
+
+        {type === 'survey' ? (
+          <label className="fx-field fx-field--grow">
+            <span className="fx-label">Questions (one per line)</span>
+            <textarea
+              className="fx-input fx-textarea"
+              rows={3}
+              value={(field.questions ?? []).map((question) => question.label).join('\n')}
+              onChange={(event) =>
+                onChange({
+                  questions: event.target.value
+                    .split('\n')
+                    .map((label) => label.trim())
+                    .filter((label) => label !== '')
+                    .map((label) => ({
+                      label,
+                      value: label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+                    })),
+                })
+              }
+            />
+            <span className="fx-label fx-label--hint">
+              Each question is answered from the options above.
+            </span>
           </label>
         ) : null}
 

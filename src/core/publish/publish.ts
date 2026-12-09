@@ -274,6 +274,49 @@ body {
 .fx-choice-label { font-weight: 400; }
 .fx-checkbox { width: 1.05rem; height: 1.05rem; margin-right: 0.4rem; }
 .fx-unsupported { color: var(--fx-danger); font-size: 0.9rem; margin: 0.25rem 0 0; }
+/*
+ * A survey is a set of questions, and each question is answered
+ * from a shared list of options. The question is a LEGEND - the
+ * fieldset's own label - so it has to sit INSIDE the fieldset's
+ * border, not on it. Without the padding the legend straddles the
+ * border and reads as a rendering fault.
+ */
+.fx-survey { display: flex; flex-direction: column; gap: 0.9rem; }
+.fx-survey__question {
+  border: 1px solid var(--fx-border);
+  border-radius: 6px;
+  padding: 0.75rem 0.9rem 0.9rem;
+  margin: 0;
+}
+.fx-survey__question-label {
+  display: block;
+  padding: 0 0.3rem;
+  font-weight: 600;
+  margin-bottom: 0.45rem;
+}
+.fx-survey__options { display: flex; flex-direction: column; gap: 0.3rem; }
+/*
+ * A signature is a drawing surface. It needs an explicit height -
+ * a canvas with no height constraint renders as a collapsed sliver,
+ * and a canvas with no width constraint stretches to whatever the
+ * container allows.
+ */
+.fx-signature { display: flex; flex-direction: column; gap: 0.5rem; }
+.fx-signature__canvas {
+  display: block;
+  width: 100%;
+  max-width: 32rem;
+  height: 11rem;
+  box-sizing: border-box;
+  touch-action: none;
+  cursor: crosshair;
+  background: var(--fx-surface);
+  border: 1px solid var(--fx-border);
+  border-radius: 6px;
+}
+.fx-signature__canvas:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 1px; }
+.fx-signature__actions { display: flex; align-items: center; gap: 0.75rem; }
+.fx-signature__hint { color: var(--fx-text-muted); font-size: 0.9rem; }
 .fx-field--invalid .fx-input { border-color: var(--fx-danger); }
 .fx-textarea { min-height: 7rem; resize: vertical; }
 .fx-select { appearance: auto; }

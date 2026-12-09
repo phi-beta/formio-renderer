@@ -1,0 +1,56 @@
+{
+  "display": "form",
+  "title": "Documents and Feedback",
+  "name": "documentsAndFeedback",
+  "type": "form",
+  "components": [
+    {
+      "type": "panel",
+      "key": "documentsPanel",
+      "title": "Your documents",
+      "components": [
+        {
+          "type": "file",
+          "key": "resume",
+          "label": "Resume",
+          "input": true,
+          "description": "A PDF or a document.",
+          "validate": { "required": true }
+        },
+        {
+          "type": "signature",
+          "key": "signature",
+          "label": "Signature",
+          "input": true,
+          "description": "Sign with your mouse, a finger, or a stylus.",
+          "validate": { "required": true }
+        }
+      ]
+    },
+    {
+      "type": "panel",
+      "key": "feedbackPanel",
+      "title": "Your feedback",
+      "components": [
+        {
+          "type": "survey",
+          "key": "satisfaction",
+          "label": "How satisfied are you with our service?",
+          "input": true,
+          "description": "Please answer each question.",
+          "values": [
+            { "label": "Very poor", "value": "verypoor" },
+            { "label": "Poor", "value": "poor" },
+            { "label": "Good", "value": "good" },
+            { "label": "Very good", "value": "verygood" }
+          ],
+          "questions": [
+            { "label": "The speed of the service", "value": "speed" },
+            { "label": "The friendliness of the staff", "value": "service" }
+          ],
+          "validate": { "required": true }
+        }
+      ]
+    }
+  ]
+}

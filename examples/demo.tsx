@@ -13,12 +13,18 @@ import { FormRenderer } from '../src/react/FormRenderer.js';
 import raceRegistration from './race-registration.form.json' with { type: 'json' };
 import wizardRegistration from './wizard-registration.form.json' with { type: 'json' };
 import conditionalSurvey from './conditional-survey.form.json' with { type: 'json' };
+import documentsAndFeedback from './documents-and-feedback.form.json' with { type: 'json' };
 import './demo.css';
 
 const SAMPLES = [
   { id: 'race', label: 'Race Registration (single page)', schema: raceRegistration },
   { id: 'wizard', label: 'Course Enrolment (wizard)', schema: wizardRegistration },
   { id: 'conditional', label: 'Equipment Survey (conditional)', schema: conditionalSurvey },
+  {
+    id: 'documents',
+    label: 'Documents and Feedback (file, signature, survey)',
+    schema: documentsAndFeedback,
+  },
 ] as const;
 
 function Demo(): ReactElement {

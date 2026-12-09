@@ -18,6 +18,7 @@
  * submitted, so requiring it would make the form impossible to complete.
  */
 
+import { isSurveyAnswered, surveyQuestions } from '../inputs/special-values.js';
 import { evaluateCustomValidation, evaluateVisibility, looseEquals, type EvaluationData } from '../conditional/evaluate.js';
 import { isBooleanInputType, isMultiValueInputType } from '../schema/component-types.js';
 import { readValue, type FormIR, type FormNode } from '../schema/ir.js';
@@ -95,6 +96,10 @@ export function isEmptyValue(value: unknown): boolean {
   if (value === undefined || value === null) return true;
   if (typeof value === 'string') return value.trim().length === 0;
   if (Array.isArray(value)) return value.length === 0;
+  // An object with no keys is empty. A survey's value is a map of
+  // answers, so an UNANSWERED survey is `{}` - and without this, a
+  // required survey would always pass, because `{}` is truthy.
+  if (typeof value === 'object') return Object.keys(value).length === 0;
   return false;
 }
 
@@ -115,7 +120,21 @@ export function validateNode(node: FormNode, data: EvaluationData): ValidationIs
 
   // Required.
   if (rules.required === true) {
-    if (isBooleanInputType(node.type)) {
+    if (node.type === 'survey') {
+      // A survey is answered when EVERY question has an answer. A
+      // survey with no questions is never answered - there was nothing
+      // to answer, so an empty survey must not satisfy a required
+      // rule.
+      if (!isSurveyAnswered(value, surveyQuestions(node.raw))) {
+        issues.push({
+          key: node.key,
+          path: node.path,
+          code: 'required',
+          message: messageFor(node, 'required'),
+          severity: 'error',
+        });
+      }
+    } else if (isBooleanInputType(node.type)) {
       // A required checkbox must be CHECKED, not merely present.
       if (value !== true) {
         issues.push({

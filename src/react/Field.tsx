@@ -26,6 +26,7 @@ import { evaluateVisibility } from '../core/conditional/evaluate.js';
 import { readValue } from '../core/schema/ir.js';
 import type { ValidationIssue } from '../core/validation/validate.js';
 import { fieldA11y } from '../core/a11y/field-a11y.js';
+import { FileInput, SignatureInput, SurveyInput } from './SpecialInputs.js';
 
 /** Props for a single field. */
 export interface FieldProps {
@@ -688,17 +689,41 @@ export function Field({ node, data, errors, onChange, onBlur, disabled }: FieldP
     case 'hidden':
       // A hidden field writes a value but shows nothing.
       return null;
-    case 'survey':
-    case 'signature':
     case 'file':
-      // Not yet implemented. Rendered as an explicit notice rather than
-      // silently dropped, so the form's author can see the gap.
       return (
-        <FieldShell node={node} inputId={inputId} errors={errors} disabled={disabled}>
-          <p className="fx-unsupported" role="note">
-            The <code>{node.type}</code> component is not yet supported by this renderer.
-          </p>
-        </FieldShell>
+        <FileInput
+          node={node}
+          inputId={inputId}
+          value={raw}
+          onChange={change}
+          disabled={disabled}
+          describedBy={describedBy}
+          errors={errors}
+        />
+      );
+    case 'signature':
+      return (
+        <SignatureInput
+          node={node}
+          inputId={inputId}
+          value={raw}
+          onChange={change}
+          disabled={disabled}
+          describedBy={describedBy}
+          errors={errors}
+        />
+      );
+    case 'survey':
+      return (
+        <SurveyInput
+          node={node}
+          inputId={inputId}
+          value={raw}
+          onChange={change}
+          disabled={disabled}
+          describedBy={describedBy}
+          errors={errors}
+        />
       );
     default:
       return null;
