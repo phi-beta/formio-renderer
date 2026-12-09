@@ -433,16 +433,21 @@ function buildCondition(conditions: ConditionSpec[] | undefined): unknown {
 
   if (usable.length === 1) {
     const condition = usable[0]!;
-    if (condition.operator === 'truthy' || condition.operator === 'falsy') {
-      // The simple form has no "is set" comparison, so these use
-      // JSON Logic.
-      return { json: jsonLogicFor(condition) };
+
+    // The simple form expresses ONE thing: equality. An operator
+    // that is not an equality cannot be written in it, so it goes to
+    // JSON Logic. Emitting `{ show, when, eq }` for a "greater
+    // than" would silently downgrade the condition to an equality -
+    // the field would appear exactly when the comparison was FALSE.
+    if (condition.operator === '==' || condition.operator === '!=') {
+      return {
+        show: condition.operator === '==',
+        when: condition.field,
+        eq: condition.value,
+      };
     }
-    return {
-      show: true,
-      when: condition.field,
-      eq: condition.value,
-    };
+
+    return { json: jsonLogicFor(condition) };
   }
 
   // More than one condition: AND them together.
@@ -454,32 +459,44 @@ function buildCondition(conditions: ConditionSpec[] | undefined): unknown {
  *
  * The operators are the JSON Logic ones, so the emitted condition is
  * form.io's, not a dialect of it.
+ *
+ * The VARIABLE is written `data.<field>`, and that matters. Form.io
+ * evaluates its JSON Logic against a context of `{ data, row, form }`,
+ * so a bare `{ "var": "role" }` reads a variable that is not there and
+ * the condition is always false. The form.io builder emits
+ * `{ "var": "data.role" }` for the same reason. This was verified
+ * against formiojs 4.21.7's own `Utils.checkJsonConditional`.
+ *
+ * This renderer's engine reads BOTH forms - the bare one and the
+ * `data.`-prefixed one - because schemas in the wild use either. But
+ * what it WRITES must be the form form.io reads.
  */
 function jsonLogicFor(condition: ConditionSpec): Record<string, unknown> {
   const { field, operator, value } = condition;
+  const variable = { var: `data.${field}` };
   switch (operator) {
     case '==':
-      return { '==': [{ var: field }, value ?? ''] };
+      return { '==': [variable, value ?? ''] };
     case '!=':
-      return { '!=': [{ var: field }, value ?? ''] };
+      return { '!=': [variable, value ?? ''] };
     case '>':
-      return { '>': [{ var: field }, value ?? 0] };
+      return { '>': [variable, value ?? 0] };
     case '>=':
-      return { '>=': [{ var: field }, value ?? 0] };
+      return { '>=': [variable, value ?? 0] };
     case '<':
-      return { '<': [{ var: field }, value ?? 0] };
+      return { '<': [variable, value ?? 0] };
     case '<=':
-      return { '<=': [{ var: field }, value ?? 0] };
+      return { '<=': [variable, value ?? 0] };
     case 'in':
-      return { in: [{ var: field }, value ?? []] };
+      return { in: [variable, value ?? []] };
     case 'contains':
-      return { in: [value ?? '', { var: field }] };
+      return { in: [value ?? '', variable] };
     case 'truthy':
-      return { '!!': [{ var: field }] };
+      return { '!!': [variable] };
     case 'falsy':
-      return { '!': [{ var: field }] };
+      return { '!': [variable] };
     default:
-      return { '==': [{ var: field }, value ?? ''] };
+      return { '==': [variable, value ?? ''] };
   }
 }
 

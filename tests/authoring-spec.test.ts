@@ -213,11 +213,30 @@ describe('conditions', () => {
     expect(conditional).toEqual({
       json: {
         and: [
-          { '==': [{ var: 'role' }, 'business'] },
-          { '>=': [{ var: 'age' }, 18] },
+          { '==': [{ var: 'data.role' }, 'business'] },
+          { '>=': [{ var: 'data.age' }, 18] },
         ],
       },
     });
+  });
+
+  it('uses the SIMPLE form only for an equality', () => {
+    // REGRESSION. The simple form expresses ONE thing - equality.
+    // Writing it for a "greater than" silently downgrades the
+    // condition to an equality, so the field appears exactly when
+    // the comparison is false.
+    const schema = buildSchemaFromSpec(
+      spec({
+        fields: [
+          { label: 'Age', key: 'age' },
+          { label: 'Adult', conditions: [{ field: 'age', operator: '>=', value: 18 }] },
+        ],
+      }),
+    ).schema;
+
+    const conditional = fieldsOf(schema)[1]?.conditional as Record<string, unknown>;
+    expect(conditional).toHaveProperty('json');
+    expect(conditional).not.toHaveProperty('when');
   });
 
   it('emits no conditional when there are no conditions', () => {
@@ -235,7 +254,7 @@ describe('conditions', () => {
       }),
     ).schema;
     const conditional = fieldsOf(schema)[1]?.conditional as Record<string, unknown>;
-    expect(conditional).toEqual({ json: { '!!': [{ var: 'email' }] } });
+    expect(conditional).toEqual({ json: { '!!': [{ var: 'data.email' }] } });
   });
 });
 
