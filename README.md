@@ -259,6 +259,52 @@ Submissions land in the store, which is append-only and carries a
 namespace so a multi-tenant service can be added later without
 changing the shape of the data.
 
+#### The bundle
+
+The service also runs as a container, which is the local-first
+deployment: one command brings up the studio, the published forms and
+the submissions together.
+
+```bash
+docker compose up --build      # http://127.0.0.1:8080
+```
+
+or, on Windows, double-click `start-service.bat` and `stop-service.bat`.
+
+The published forms and the submissions live on **volumes**, not in
+the image, so stopping and starting the bundle keeps them. The
+published forms are static documents and need no JavaScript to be
+filled in.
+
+#### Tokens
+
+The service holds two kinds of thing and they are guarded differently.
+
+| What | Who can reach it |
+| --- | --- |
+| A published form | Anyone with the link. That is the point of publishing it. |
+| A form with a **form token** | Only someone with the link that carries the token. |
+| **Your submissions**, and publishing a form | Only someone with the **service token**. |
+
+The service's token guards the service's own state, and never travels
+to the person filling in a form — a secret that ends up in a shared
+link is not a secret. A form's token travels in the published
+document's action URL, which is the one place a static document can
+carry a value.
+
+```bash
+node dist/lib/server/cli.js --port 8080 --admin-token <your-token>
+```
+
+Set `FORMIO_ADMIN_TOKEN` in `docker-compose.yml` (or the environment)
+to give the container a token too. The studio presents it in the
+publish panel, and keeps it in memory only — a token in local storage
+is a token in a file anybody can read.
+
+With no token, the service says so at startup and tells you who can
+read your submissions. Submissions are also rate limited per client
+address.
+
 ### Export a standalone form
 
 ```bash

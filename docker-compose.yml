@@ -1,0 +1,50 @@
+# The formio-renderer service, locally.
+#
+#   docker compose up --build
+#
+# Then the studio is at http://127.0.0.1:8080/ and the published forms
+# are at http://127.0.0.1:8080/f/<slug>/.
+#
+# This is the LOCAL-FIRST bundle. It is one command, it keeps your
+# data in named volumes, and it does NOT put the service on the
+# internet. For that you want a reverse proxy in front of it, and the
+# service's own token set - see the note below.
+
+services:
+  formio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: formio-renderer:local
+    container_name: formio-renderer
+    # Bound to localhost. Change this only alongside a token and a
+    # reverse proxy - the service says so at startup when it is bound
+    # to anything else without one.
+    ports:
+      - "127.0.0.1:${FORMIO_PORT:-8080}:8080"
+    environment:
+      # Where the published forms and the submissions live. Both are
+      # volumes, so `docker compose down` does not take them with it.
+      FORMIO_PORT: "8080"
+      FORMIO_HOST: "0.0.0.0"
+      FORMIO_PUBLISHED_DIR: /app/published
+      FORMIO_DATA_DIR: /app/data
+      FORMIO_STUDIO_DIR: /app/dist/studio
+      # The service's own token. It guards the endpoint that READS
+      # your submissions and the endpoint that publishes forms.
+      #
+      # Leave it empty on localhost. If you expose this service, set
+      # it - and the studio presents it in the publish panel.
+      FORMIO_ADMIN_TOKEN: "${FORMIO_ADMIN_TOKEN:-}"
+      # How many submissions a single client may make per minute.
+      FORMIO_RATE_LIMIT: "${FORMIO_RATE_LIMIT:-60}"
+    volumes:
+      # The published forms. A volume, not the image.
+      - published:/app/published
+      # The submissions. A volume, not the image.
+      - submissions:/app/data
+    restart: unless-stopped
+
+volumes:
+  published:
+  submissions:

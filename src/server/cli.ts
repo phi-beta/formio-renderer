@@ -42,14 +42,23 @@ export function publishedForms(directory: string): string[] {
 
 /** Runs the service. */
 async function main(): Promise<void> {
-  const port = Number(arg('port') ?? 8080);
-  const host = arg('host') ?? '127.0.0.1';
-  const publishedDirectory = resolve(arg('published') ?? join(process.cwd(), 'published'));
-  const studioDirectory = arg('studio');
-  const dataDirectory = resolve(arg('data') ?? join(process.cwd(), '.formio-data'));
-  const namespace = arg('namespace') ?? DEFAULT_NAMESPACE;
-  const adminToken = arg('admin-token');
-  const rateLimit = arg('rate-limit');
+  // The FLAG wins over the ENVIRONMENT.
+  //
+  // A flag is a deliberate thing someone typed; an environment
+  // variable is a default. So the flag is read first and the
+  // environment only fills in what the flag left out.
+  const port = Number(arg('port') ?? process.env['FORMIO_PORT'] ?? 8080);
+  const host = arg('host') ?? process.env['FORMIO_HOST'] ?? '127.0.0.1';
+  const publishedDirectory = resolve(
+    arg('published') ?? process.env['FORMIO_PUBLISHED_DIR'] ?? join(process.cwd(), 'published'),
+  );
+  const studioDirectory = arg('studio') ?? process.env['FORMIO_STUDIO_DIR'];
+  const dataDirectory = resolve(
+    arg('data') ?? process.env['FORMIO_DATA_DIR'] ?? join(process.cwd(), '.formio-data'),
+  );
+  const namespace = arg('namespace') ?? process.env['FORMIO_NAMESPACE'] ?? DEFAULT_NAMESPACE;
+  const adminToken = arg('admin-token') ?? process.env['FORMIO_ADMIN_TOKEN'];
+  const rateLimit = arg('rate-limit') ?? process.env['FORMIO_RATE_LIMIT'];
 
   if (!existsSync(publishedDirectory)) {
     mkdirSync(publishedDirectory, { recursive: true });

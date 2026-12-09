@@ -20,3 +20,6 @@ Thumbs.db
 # OUTPUT, produced by publishing a form, and each one belongs to
 # whoever published it rather than to the project.
 published/
+# The bundle's local settings - the service's token, mostly. A file
+# with a secret in it does not belong in the repository.
+.env.compose
