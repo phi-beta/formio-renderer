@@ -86,10 +86,17 @@ is a gate that gets disabled. So `scripts/studio-ux-gate.py` starts the
 server if it is not up, waits for it, and reports a blocked environment as
 exit 2 rather than as a failed accessibility scan.
 
-**The gate is red today, on purpose.** `scripts/studio-data-loss.py`
-asserts the *fixed* behaviour, so it fails on the current tree — that is
-Phase 1's unfinished work, and the gate naming it is the evidence that the
-gate bites. A gate that passes before the work proves nothing.
+**The gate was red before Phase 1, on purpose, and is green now.**
+`scripts/studio-data-loss.py` asserts the *fixed* behaviour, so it failed
+on the tree as it stood before Phase 1 — that failure named Phase 1's
+unfinished work, which is the evidence the gate bites. A gate that passes
+before the work proves nothing.
+
+Phase 1 landed in `558152e`. The gate is now green, and it stays
+meaningful because it is still proven non-vacuous: against the pre-fix
+code it reports 5 failures and exits 1, naming the checks that failed.
+**Each later phase must add its own gate on the same pattern** — assert
+the fixed behaviour, prove it red before the phase, green after.
 
 **The gates are local-only.** CI runs on Linux and has no Chromium, so the
 Python gates do not run in CI today. The vitest suite does.
