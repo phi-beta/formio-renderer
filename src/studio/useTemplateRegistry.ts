@@ -148,6 +148,7 @@ export function useTemplateRegistry(
       options: TemplateDefinition['options'];
       description?: string;
       builtIn?: boolean;
+      overridesCatalogueTheme?: string;
     }): Promise<TemplateDefinition> => {
       const template = createTemplate(
         {
@@ -156,6 +157,9 @@ export function useTemplateRegistry(
           options: input.options,
           description: input.description,
           builtIn: input.builtIn,
+          ...(input.overridesCatalogueTheme
+            ? { overridesCatalogueTheme: input.overridesCatalogueTheme }
+            : {}),
         },
         registry.templates.map((existing) => existing.id),
       );

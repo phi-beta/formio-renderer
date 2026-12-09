@@ -37,6 +37,23 @@ export interface CataloguePickerProps {
   onChange: (templateId: string) => void;
   /** The field label. */
   label?: string;
+  /**
+   * The brand the grid shows.
+   *
+   * Optional. When it is not given, the picker keeps its own - and
+   * remembers it between openings, because someone comparing themes
+   * will want to look at the same one in the dark variant next.
+   *
+   * The studio passes it so the new-template dialog's bases match
+   * the grid the person is looking at.
+   */
+  brand?: CatalogueBrand;
+  /** Called when the person changes the brand. */
+  onBrandChange?: (brand: CatalogueBrand) => void;
+  /** The mode the grid shows. Optional, for the same reason as `brand`. */
+  mode?: ThemeMode;
+  /** Called when the person changes the mode. */
+  onModeChange?: (mode: ThemeMode) => void;
 }
 
 /**
@@ -50,9 +67,27 @@ export function CataloguePicker({
   form,
   onChange,
   label = 'Catalogue',
+  brand: controlledBrand,
+  onBrandChange,
+  mode: controlledMode,
+  onModeChange,
 }: CataloguePickerProps): ReactNode {
-  const [brand, setBrand] = useState<CatalogueBrand>('nq');
-  const [mode, setMode] = useState<ThemeMode>('light');
+  // The picker keeps its own brand and mode when it is not told
+  // otherwise, so it can remember them between openings.
+  const [ownBrand, setOwnBrand] = useState<CatalogueBrand>('nq');
+  const [ownMode, setOwnMode] = useState<ThemeMode>('light');
+
+  const brand = controlledBrand ?? ownBrand;
+  const mode = controlledMode ?? ownMode;
+
+  const setBrand = (next: CatalogueBrand): void => {
+    setOwnBrand(next);
+    onBrandChange?.(next);
+  };
+  const setMode = (next: ThemeMode): void => {
+    setOwnMode(next);
+    onModeChange?.(next);
+  };
 
   // The theme the form is actually wearing, if it is wearing one from
   // the catalogue.

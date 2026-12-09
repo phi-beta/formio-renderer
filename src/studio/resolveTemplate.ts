@@ -24,6 +24,30 @@ import { catalogueThemeForId } from '../catalogue/catalogue-templates.js';
 import { NEUTRAL } from '../core/theme/templates.js';
 
 /**
+ * A template that OVERRIDES a catalogue theme.
+ *
+ * A user template made from a catalogue theme names it. Its LAYOUT is
+ * the user's - that is what they changed. Its COLOURS are the
+ * catalogue's, resolved now rather than copied then, so a change to
+ * the catalogue theme reaches the template instead of diverging from
+ * it.
+ *
+ * @param template - the user's template.
+ * @returns the template with the catalogue's colours, if it names one.
+ */
+function applyCatalogueOverride(template: FormTemplate): FormTemplate {
+  if (!template.overridesCatalogueTheme) return template;
+
+  const theme = catalogueThemeForId(template.overridesCatalogueTheme);
+  if (!theme) return template;
+
+  return {
+    ...template,
+    tokens: catalogueThemeToTemplate(theme, template.tokens).tokens,
+  };
+}
+
+/**
  * The template a form renders with.
  *
  * @param form - the form.
@@ -40,7 +64,7 @@ export function resolveStudioTemplate(
   // for ids the user does not hold.
   const userTemplate = templates.find((template) => template.id === form.templateId);
   if (userTemplate) {
-    return userTemplate;
+    return applyCatalogueOverride(userTemplate);
   }
 
   // A catalogue template is a library built-in, so it is resolved

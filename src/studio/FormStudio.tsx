@@ -29,6 +29,8 @@ import { FreeformEditor } from './FreeformEditor.js';
 import { GeneratePanel } from './GeneratePanel.js';
 import { TemplatePicker } from './TemplatePicker.js';
 import { CataloguePicker } from './CataloguePicker.js';
+import { catalogueTemplatesFor } from '../catalogue/catalogue-templates.js';
+import { type CatalogueBrand, type ThemeMode } from '../catalogue/index.js';
 import { TemplateManager } from './TemplateManager.js';
 import { NewTemplateDialog } from './NewTemplateDialog.js';
 import { PageTemplateEditor } from './PageTemplateEditor.js';
@@ -37,7 +39,7 @@ import { PreviewPane } from './PreviewPane.js';
 import type { FormDefinition } from '../core/registry/registry.js';
 import type { FormStore } from '../core/registry/store.js';
 import type { TemplateStore } from '../core/registry/template-store.js';
-import { BUILT_IN_TEMPLATES } from '../core/theme/templates.js';
+import { BUILT_IN_TEMPLATES, NEUTRAL } from '../core/theme/templates.js';
 import { PAGE_TEMPLATES } from '../core/template/page-templates.js';
 
 /** The authoring path the studio is currently using. */
@@ -125,6 +127,16 @@ export function FormStudio({
   });
   const [creatingTemplate, setCreatingTemplate] = useState(false);
 
+  /*
+   * The catalogue brand and mode.
+   *
+   * The picker shows one brand's themes in one mode. The new-template
+   * dialog's bases come from the SAME brand and mode, so the bases
+   * offered are the themes the person is looking at.
+   */
+  const [catalogueBrand, setCatalogueBrand] = useState<CatalogueBrand>('nq');
+  const [catalogueMode, setCatalogueMode] = useState<ThemeMode>('light');
+
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [mode, setMode] = useState<StudioMode>('paste');
   const [dirty, setDirty] = useState(false);
@@ -142,6 +154,33 @@ export function FormStudio({
         ? templateRegistry.formTemplates
         : templates,
     [templateRegistry.formTemplates, templateRegistry.templates.length, templates],
+  );
+
+  /*
+   * The bases the new-template dialog offers.
+   *
+   * The user's own templates, plus the catalogue's themes for the
+   * brand and mode the picker is on. A catalogue theme carries its own
+   * id as the theme it overrides, so a template made from one FOLLOWS
+   * that theme's colours rather than freezing a copy of them.
+   */
+  const templateBases = useMemo(
+    () => [
+      ...availableTemplates.map((template) => ({
+        id: template.id,
+        name: template.name,
+        tokens: template.tokens,
+        options: template.options,
+      })),
+      ...catalogueTemplatesFor(catalogueBrand, catalogueMode, NEUTRAL).map((template) => ({
+        id: template.id,
+        name: template.name,
+        tokens: template.tokens,
+        options: template.options,
+        overridesCatalogueTheme: template.id,
+      })),
+    ],
+    [availableTemplates, catalogueBrand, catalogueMode],
   );
 
   const selected = useMemo(
@@ -308,6 +347,10 @@ export function FormStudio({
               */}
               <CataloguePicker
                 form={selected}
+                brand={catalogueBrand}
+                onBrandChange={setCatalogueBrand}
+                mode={catalogueMode}
+                onModeChange={setCatalogueMode}
                 onChange={(templateId) => {
                   void registry.update(selected.id, { templateId });
                 }}
@@ -402,7 +445,7 @@ export function FormStudio({
 
       {creatingTemplate ? (
         <NewTemplateDialog
-          bases={availableTemplates}
+          bases={templateBases}
           onCancel={() => setCreatingTemplate(false)}
           onCreate={(input) => {
             void templateRegistry.create({
@@ -410,6 +453,9 @@ export function FormStudio({
               tokens: input.tokens,
               options: input.options,
               description: input.description,
+              ...(input.overridesCatalogueTheme
+                ? { overridesCatalogueTheme: input.overridesCatalogueTheme }
+                : {}),
             });
             setCreatingTemplate(false);
           }}

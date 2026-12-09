@@ -142,6 +142,20 @@ export interface FormTemplate {
   tokens: ThemeTokens;
   /** The layout options. */
   options: TemplateOptions;
+  /**
+   * The catalogue theme this template overrides, if any.
+   *
+   * A template made FROM a catalogue theme is an OVERRIDE of it, not
+   * a copy. The copy would drift: the catalogue theme changes, the
+   * copy does not, and the two silently diverge. Naming the theme
+   * means the template's colours are resolved from the catalogue at
+   * read time, so they follow it.
+   *
+   * The tokens are still on the template - they are what a consumer
+   * without the catalogue sees. When the catalogue is available, its
+   * colours win.
+   */
+  overridesCatalogueTheme?: string | undefined;
 }
 
 /** The CSS custom property names the renderer writes. */

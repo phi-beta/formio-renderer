@@ -33,14 +33,28 @@ const EDITABLE_COLOURS = [
 
 /** Props for the new-template dialog. */
 export interface NewTemplateDialogProps {
-  /** The templates a new one can be based on. */
-  bases: readonly { id: string; name: string; tokens: ThemeTokens; options: TemplateOptions }[];
+  /**
+   * The templates a new one can be based on.
+   *
+   * A base that came from a catalogue theme carries that theme's id,
+   * so the new template can OVERRIDE the theme rather than freeze a
+   * copy of it.
+   */
+  bases: readonly {
+    id: string;
+    name: string;
+    tokens: ThemeTokens;
+    options: TemplateOptions;
+    overridesCatalogueTheme?: string | undefined;
+  }[];
   /** Called with the new template's name, tokens and options. */
   onCreate: (input: {
     name: string;
     tokens: ThemeTokens;
     options: TemplateOptions;
     description: string;
+    /** The catalogue theme this template overrides, if it was made from one. */
+    overridesCatalogueTheme?: string | undefined;
   }) => void;
   /** Called when the dialog is dismissed. */
   onCancel: () => void;
@@ -57,6 +71,9 @@ export function NewTemplateDialog({
   const [description, setDescription] = useState('');
   const [baseId, setBaseId] = useState(firstBase?.id ?? '');
   const [tokens, setTokens] = useState<ThemeTokens>(firstBase?.tokens ?? NEUTRAL);
+  const [overridesCatalogueTheme, setOverridesCatalogueTheme] = useState<
+    string | undefined
+  >(firstBase?.overridesCatalogueTheme);
   const [options, setOptions] = useState<TemplateOptions>(
     firstBase?.options ?? {
       surface: 'card',
@@ -76,6 +93,9 @@ export function NewTemplateDialog({
     if (next) {
       setTokens(next.tokens);
       setOptions(next.options);
+      // A base made from a catalogue theme passes that theme on. The
+      // new template OVERRIDES the theme rather than copying it.
+      setOverridesCatalogueTheme(next.overridesCatalogueTheme);
     }
   };
 
@@ -139,6 +159,12 @@ export function NewTemplateDialog({
           <p className="fx-help">
             The new template starts with this one's colours and layout.
           </p>
+          {overridesCatalogueTheme ? (
+            <p className="fx-help" data-overrides-catalogue={overridesCatalogueTheme}>
+              This template follows a catalogue theme, so it keeps that theme's
+              colours. Change the layout if you want it to look different.
+            </p>
+          ) : null}
         </div>
 
         <fieldset className="fx-fieldset">
@@ -258,7 +284,13 @@ export function NewTemplateDialog({
             disabled={!canCreate}
             onClick={() => {
               if (!canCreate) return;
-              onCreate({ name: name.trim(), tokens, options, description: description.trim() });
+              onCreate({
+                name: name.trim(),
+                tokens,
+                options,
+                description: description.trim(),
+                ...(overridesCatalogueTheme ? { overridesCatalogueTheme } : {}),
+              });
             }}
           >
             Create template

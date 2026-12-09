@@ -59,6 +59,20 @@ export interface TemplateDefinition {
   /** The layout options. */
   options: TemplateOptions;
   /**
+   * The catalogue theme this template overrides, if any.
+   *
+   * A template made FROM a catalogue theme is an OVERRIDE of it, not
+   * a copy of it. The copy would drift: the catalogue theme changes,
+   * the copy does not, and the two silently diverge. Naming the
+   * theme instead means the template's COLOURS are resolved from the
+   * catalogue at read time, so they follow it.
+   *
+   * The tokens on the template are still there - they are what a
+   * consumer without the catalogue sees, and what the editor shows.
+   * When the catalogue is available, its colours win.
+   */
+  overridesCatalogueTheme?: string | undefined;
+  /**
    * Whether this template came with the library.
    *
    * A built-in template is one the renderer knows about by name - the
@@ -92,6 +106,14 @@ export interface CreateTemplateOptions {
   options: TemplateOptions;
   /** A description. */
   description?: string | undefined;
+  /**
+   * The catalogue theme this template overrides.
+   *
+   * Set it when the template was made from a catalogue theme. The
+   * template then FOLLOWS that theme's colours rather than freezing
+   * a copy of them.
+   */
+  overridesCatalogueTheme?: string | undefined;
   /** Whether this is a library template. False by default. */
   builtIn?: boolean | undefined;
   /** The template's id. Generated when omitted. */
@@ -148,6 +170,9 @@ export function createTemplate(
     description: options.description ?? '',
     tokens: options.tokens,
     options: options.options,
+    ...(options.overridesCatalogueTheme
+      ? { overridesCatalogueTheme: options.overridesCatalogueTheme }
+      : {}),
     builtIn: options.builtIn ?? false,
     createdAt: now,
     updatedAt: now,
@@ -230,6 +255,12 @@ export function duplicateTemplate(
       tokens: source.tokens,
       options: source.options,
       builtIn: false,
+      // A copy of a template that overrides a catalogue theme
+      // overrides the same theme. Otherwise the copy would silently
+      // become a frozen snapshot of the colours.
+      ...(source.overridesCatalogueTheme
+        ? { overridesCatalogueTheme: source.overridesCatalogueTheme }
+        : {}),
     },
     taken,
   );
@@ -250,6 +281,11 @@ export function toFormTemplate(template: TemplateDefinition): FormTemplate {
     description: template.description,
     tokens: template.tokens,
     options: template.options,
+    // A template that overrides a catalogue theme says so here, so
+    // the resolver can give it the catalogue's colours.
+    ...(template.overridesCatalogueTheme
+      ? { overridesCatalogueTheme: template.overridesCatalogueTheme }
+      : {}),
   };
 }
 
