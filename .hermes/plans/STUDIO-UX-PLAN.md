@@ -33,9 +33,9 @@ else is about hierarchy, feedback, and one missing guard.
 
 | Phase | What | State | Commit |
 |---|---|---|---|
-| — | The critical assessment | **done** | this commit |
-| — | The goal contract + the gate | **done** | this commit |
-| 1 | The two data-loss bugs | **not started** | — |
+| — | The critical assessment | **done** | `307b581` |
+| — | The goal contract + the gate | **done** | `d34cc69`, `d885056` |
+| 1 | The two data-loss bugs | **done** | `558152e` |
 | 2 | The save state, next to the work | **not started** | — |
 | 3 | The right column gets a shape | **not started** | — |
 | 4 | The theme catalogue becomes findable | **not started** | — |
@@ -64,6 +64,24 @@ declared done:
 ```
 /goal gate add cd /d E:/github/formio-renderer && python scripts/studio-ux-gate.py
 ```
+
+**The gate command must be cmd.exe-safe.** Hermes runs a gate with
+`subprocess.run(command, shell=True)`, and on Windows `shell=True` is
+cmd.exe — which does not understand a POSIX path. `cd /d E:/...` is
+required: `cd /e/...` fails, and `cd E:/...` cannot change drives
+without the `/d`. The command above is verified to exit 0 under cmd.exe.
+
+**Installing a multi-line contract is three things that are easy to get
+wrong.** The contract must stay multi-line — `parse_contract` splits on
+line boundaries, so a one-line contract parses with all five fields
+*empty*, and the goal installs with no contract at all. A paste of more
+than 5 lines is collapsed into a `[Pasted text #N]` placeholder, and it
+is the placeholder that reaches `/goal`, so the contract has to arrive in
+chunks of fewer than 5 lines. Between chunks, a trailing `\` followed by
+Enter inserts a newline instead of submitting. The goal is then set by
+the `/goal` dispatch itself: the live goal manager caches its state and
+never reloads it from the database, so writing the goal row directly
+proves the round trip but does not install anything.
 
 **Why one gate and not several.** The goal's `verification` field names
 the individual checks (the test suite, the typecheck, the a11y gate, the
