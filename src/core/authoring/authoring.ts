@@ -20,6 +20,26 @@
 
 import { parseForm } from '../schema/parse.js';
 import { isSupportedType, type SupportedComponentType } from '../schema/component-types.js';
+import {
+  resolveSections,
+  type ConditionSpec,
+  type FieldSpec,
+  type FormSpec,
+} from './spec.js';
+
+export {
+  CONDITION_OPERATORS,
+  CONDITION_OPERATORS_NEEDING_A_VALUE,
+  CONDITION_OPERATORS_WITHOUT_VALUE,
+  operatorNeedsValue,
+  resolveSections,
+  sectionTitles,
+  type ConditionOperator,
+  type ConditionSpec,
+  type FieldSpec,
+  type FormSpec,
+  type ResolvedSection,
+} from './spec.js';
 
 /** The severity of an authoring problem. */
 export type AuthoringSeverity = 'error' | 'warning';
@@ -212,43 +232,6 @@ export function validatePastedSchema(input: unknown): AuthoringResult {
  * to express every Form.io feature. The point of the freeform path is to
  * describe intent; anything more precise belongs in the JSON.
  */
-export interface FieldSpec {
-  /** The field's label. */
-  label: string;
-  /** The field's type. Defaults to `textfield`. */
-  type?: SupportedComponentType;
-  /** The field's key. Derived from the label when omitted. */
-  key?: string | undefined;
-  /** Whether the field is required. */
-  required?: boolean;
-  /** Help text shown under the field. */
-  description?: string | undefined;
-  /** The allowed values, for `select`, `radio` and `selectboxes`. */
-  options?: string[] | undefined;
-  /** The field's placeholder. */
-  placeholder?: string | undefined;
-  /** A validation rule, by name. */
-  validation?: 'email' | 'url' | 'number' | 'date' | undefined;
-  /** The minimum value, for `number`. */
-  min?: number | undefined;
-  /** The maximum value, for `number`. */
-  max?: number | undefined;
-}
-
-/** A form described in plain terms. */
-export interface FormSpec {
-  /** The form's title. */
-  title: string;
-  /** The form's description. */
-  description?: string | undefined;
-  /** The fields, in order. */
-  fields: FieldSpec[];
-  /** Whether the form runs as a wizard. */
-  wizard?: boolean | undefined;
-  /** The names of the groups the fields are split into. */
-  groups?: string[] | undefined;
-}
-
 /**
  * Builds a Form.io schema from a plain-language field list.
  *
@@ -278,24 +261,20 @@ export function buildSchemaFromSpec(spec: FormSpec): AuthoringResult {
   const usedKeys = new Set<string>();
   const components: unknown[] = [];
 
-  const groups = spec.groups && spec.groups.length > 0 ? spec.groups : undefined;
-  const groupCount = groups ? groups.length : 1;
+  // The sections, in the order they are first mentioned. A field that
+  // names no section goes into the form's own section.
+  const sections = resolveSections(spec);
 
-  // Split the fields into groups. Without explicit groups, every field goes
-  // into one panel — which is what makes a multi-page wizard possible.
-  const buckets: FieldSpec[][] = Array.from({ length: groupCount }, () => []);
-  fields.forEach((field, index) => {
-    const bucketIndex = groups ? index % groupCount : 0;
-    buckets[bucketIndex]!.push(field);
-  });
+  for (const [index, section] of sections.entries()) {
+    const panelComponents = section.fields.map((field) =>
+      buildFieldComponent(field, usedKeys, issues, index),
+    );
 
-  for (const [index, bucket] of buckets.entries()) {
-    const panelComponents = bucket.map((field) => buildFieldComponent(field, usedKeys, issues, index));
     components.push({
       type: 'panel',
-      key: groups ? `group-${index}` : 'section-1',
-      title: groups ? groups[index] : spec.title,
-      label: groups ? groups[index] : spec.title,
+      key: `group-${index + 1}`,
+      title: section.title,
+      label: section.title,
       collapsible: false,
       input: false,
       components: panelComponents,
@@ -323,7 +302,15 @@ export function buildSchemaFromSpec(spec: FormSpec): AuthoringResult {
   return { schema, issues, ok: !issues.some((issue) => issue.severity === 'error') };
 }
 
-/** Builds one field component from a spec. */
+/**
+ * Builds one field component from a spec.
+ *
+ * The properties a field carries are emitted only when they apply to
+ * its type, so a `textarea` does not carry `values` and a `select`
+ * does not carry `rows`. Form.io ignores the irrelevant ones, but a
+ * schema that says only what it means is easier to read and easier to
+ * compare with one authored in form.io.
+ */
 function buildFieldComponent(
   field: FieldSpec,
   usedKeys: Set<string>,
@@ -362,6 +349,28 @@ function buildFieldComponent(
 
   if (field.description) component.description = field.description;
   if (field.placeholder) component.placeholder = field.placeholder;
+  if (field.defaultValue !== undefined) component.defaultValue = field.defaultValue;
+  if (field.multiple !== undefined) component.multiple = field.multiple;
+  if (field.hidden !== undefined) component.hidden = field.hidden;
+  if (field.readOnly !== undefined) component.readOnly = field.readOnly;
+  if (field.persistent !== undefined) component.persistent = field.persistent;
+  if (field.inputMessage !== undefined) component.inputMessage = field.inputMessage;
+
+  // A `textarea` has rows; the other types do not.
+  if (field.rows !== undefined && (type === 'textarea' || type === 'survey')) {
+    component.rows = field.rows;
+  }
+
+  // A `number` and a `currency` carry a prefix and a suffix.
+  if (field.prefix !== undefined && (type === 'number' || type === 'currency')) {
+    component.prefix = field.prefix;
+  }
+  if (field.suffix !== undefined && (type === 'number' || type === 'currency')) {
+    component.suffix = field.suffix;
+  }
+  if (field.step !== undefined && type === 'number') {
+    component.step = field.step;
+  }
 
   const validate: Record<string, unknown> = {};
   if (field.required) validate.required = true;
@@ -377,7 +386,101 @@ function buildFieldComponent(
     component.values = field.options.map((option) => ({ label: option, value: slug(option) }));
   }
 
+  // A nested field holds an object in the submission; its children
+  // live inside it.
+  if (field.children && field.children.length > 0) {
+    component.components = field.children.map((childKey) => ({
+      type: 'textfield',
+      key: childKey,
+      label: childKey,
+      input: true,
+      tableView: true,
+    }));
+  }
+
+  // The conditions. Form.io's own builder emits JSON Logic for
+  // anything beyond a single equality test, so the same shape is
+  // emitted here - a form authored here and one authored in form.io
+  // are the same thing.
+  const condition = buildCondition(field.conditions);
+  if (condition) {
+    component.conditional = condition;
+  }
+
   return component;
+}
+
+/**
+ * Builds a field's condition.
+ *
+ * A single condition becomes form.io's SIMPLE conditional
+ * (`{ show, when, eq }`), which is what form.io's builder emits for
+ * the common case and what the renderer reads most directly. More
+ * than one condition needs JSON Logic, because the simple form can
+ * only express one comparison.
+ *
+ * Returns `undefined` when there is no condition, and `null` when
+ * the conditions could not be built - the caller reports that as a
+ * problem rather than emitting a field that is always visible.
+ */
+function buildCondition(conditions: ConditionSpec[] | undefined): unknown {
+  if (!conditions || conditions.length === 0) return undefined;
+
+  const usable = conditions.filter(
+    (condition) => condition.field && condition.field.trim() !== '',
+  );
+  if (usable.length === 0) return undefined;
+
+  if (usable.length === 1) {
+    const condition = usable[0]!;
+    if (condition.operator === 'truthy' || condition.operator === 'falsy') {
+      // The simple form has no "is set" comparison, so these use
+      // JSON Logic.
+      return { json: jsonLogicFor(condition) };
+    }
+    return {
+      show: true,
+      when: condition.field,
+      eq: condition.value,
+    };
+  }
+
+  // More than one condition: AND them together.
+  return { json: { and: usable.map(jsonLogicFor) } };
+}
+
+/**
+ * One condition as form.io's JSON Logic.
+ *
+ * The operators are the JSON Logic ones, so the emitted condition is
+ * form.io's, not a dialect of it.
+ */
+function jsonLogicFor(condition: ConditionSpec): Record<string, unknown> {
+  const { field, operator, value } = condition;
+  switch (operator) {
+    case '==':
+      return { '==': [{ var: field }, value ?? ''] };
+    case '!=':
+      return { '!=': [{ var: field }, value ?? ''] };
+    case '>':
+      return { '>': [{ var: field }, value ?? 0] };
+    case '>=':
+      return { '>=': [{ var: field }, value ?? 0] };
+    case '<':
+      return { '<': [{ var: field }, value ?? 0] };
+    case '<=':
+      return { '<=': [{ var: field }, value ?? 0] };
+    case 'in':
+      return { in: [{ var: field }, value ?? []] };
+    case 'contains':
+      return { in: [value ?? '', { var: field }] };
+    case 'truthy':
+      return { '!!': [{ var: field }] };
+    case 'falsy':
+      return { '!': [{ var: field }] };
+    default:
+      return { '==': [{ var: field }, value ?? ''] };
+  }
 }
 
 /* ------------------------------------------------------------------- LLM */

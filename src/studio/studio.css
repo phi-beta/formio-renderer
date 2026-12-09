@@ -734,6 +734,7 @@
 
 .fx-field-list__row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: flex-end;
   padding: 8px 0;
@@ -742,6 +743,36 @@
 
 .fx-field-list__row .fx-field {
   margin-bottom: 0;
+}
+
+/*
+  The field row holds a label, a type, a section, a required flag,
+  three buttons and a disclosure - more than fits on one line at a
+  sensible width. The label grows, the rest take what they need, and
+  anything that does not fit wraps onto the next line rather than
+  being squeezed.
+*/
+.fx-field-list__row .fx-field--grow {
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+
+
+.fx-field-list__row .fx-field--checkbox {
+  flex: none;
+  min-width: 84px;
+  white-space: nowrap;
+}
+
+.fx-field-list__tools {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.fx-field-list__tools .fx-form-list__delete {
+  min-width: 26px;
 }
 
 /* Issues. */
@@ -1293,4 +1324,62 @@
 .fx-catalogue-family .fx-template__name {
   font-size: 0.75rem;
   overflow-wrap: anywhere;
+}
+
+
+/*
+  The freeform editor's field rows.
+
+  A field is a row: the things that are always visible (label,
+  type, section, required) on one line, and the properties that
+  depend on the type behind a disclosure. The disclosure matters -
+  a number field has a prefix and a suffix, a textfield has
+  neither, and showing both would be noise.
+*/
+
+.fx-field-list__item {
+  padding: var(--fx-space-3, 12px) 0;
+  border-bottom: 1px solid var(--fx-border-subtle, #e4e8ee);
+}
+
+.fx-field-list__item:last-child {
+  border-bottom: none;
+}
+
+.fx-field-list__more {
+  flex: none;
+  align-self: end;
+}
+
+.fx-field-list__advanced {
+  margin-top: var(--fx-space-3, 12px);
+  padding: var(--fx-space-3, 12px);
+  background: var(--fx-surface-subtle, #f7f8fa);
+  border-radius: var(--fx-radius-sm, 4px);
+}
+
+.fx-field-list__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fx-space-3, 12px);
+  align-items: flex-end;
+}
+
+.fx-field-list__condition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fx-space-2, 8px);
+  align-items: flex-end;
+  margin-bottom: var(--fx-space-2, 8px);
+}
+
+.fx-fieldset--nested {
+  margin-top: var(--fx-space-3, 12px);
+  padding: var(--fx-space-3, 12px);
+  border: 1px solid var(--fx-border-subtle, #e4e8ee);
+  border-radius: var(--fx-radius-sm, 4px);
+}
+
+.fx-fieldset--nested .fx-legend {
+  padding: 0 var(--fx-space-1, 4px);
 }

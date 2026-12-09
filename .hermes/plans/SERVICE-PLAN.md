@@ -1,8 +1,46 @@
 # The studio as a service — moving toward form.io, for personal use
 
-**Status:** proposal. Nothing here is built.
-**Date:** 2026-12-09
+**Status:** in progress. Phases A1–A3 are built; B and C are next.
+**Date:** 2026-12-09 (updated as work lands)
 **Repo:** `E:\GitHub\formio-renderer`
+
+---
+
+## Progress
+
+| Phase | What | State | Commit |
+|---|---|---|---|
+| A1 | The token vocabulary bridge (51 catalogue tokens → 36 renderer tokens) | **built** | `0647a9d` |
+| A2 | The bundled catalogue (306 theme-modes, generated) | **built** | `0647a9d` |
+| A3 | The studio's catalogue picker (brand / mode / family / swatch) | **built** | `d755963` |
+| A3a | A chosen theme actually changes the form | **built** | `3a26af7` |
+| A4 | User templates as overrides on a catalogue theme | not started | — |
+| B | Freeform authoring polish | not started | — |
+| C | Form.io conformance evidence | not started | — |
+| D | The server | not started | — |
+
+**What A1–A3 established, beyond the plan's own claims:**
+
+- The catalogue's **canonical** families are the 8 StandardsManager uses
+  (blue 10, purple 10, burgundy 5, amber 5, orange 10, green 5, grey 3,
+  chrome 3) — but a brand's *own* hue naming differs, because the
+  registry maps each canonical theme onto the nearest colour in that
+  brand's palette. The `nq` brand has no true burgundy or chrome, so
+  its themes fold into neighbours. The catalogue therefore records
+  **both**: the canonical family (brand-independent) and the brand's own
+  naming. The picker groups by the canonical family, so the grouping
+  matches StandardsManager.
+- The mapping needed an **owner** model rather than an order. Several
+  catalogue tokens name the same renderer token, and "last one wins"
+  meant a nav accent overwrote the brand accent and a badge's text
+  colour overwrote the body text. Each renderer token now has one
+  declared owner. Six mutations of the mapping are caught by the guard.
+- A catalogue theme is a **library built-in**, not a registry record:
+  it is not seeded and cannot be deleted. So it is resolved from the
+  catalogue, and the resolution happens in the studio — `core` must not
+  depend on the catalogue, because the catalogue depends on `core`.
+- The user's own templates take precedence over the catalogue, so a
+  user template named like a catalogue id is not shadowed.
 
 ---
 
