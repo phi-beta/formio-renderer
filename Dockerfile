@@ -45,10 +45,27 @@ RUN groupadd --system --gid 1001 formio \
 
 WORKDIR /app
 
-# The runtime dependencies only. The build's dependencies are not
-# needed to run a compiled service.
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+# The runtime dependencies ONLY.
+#
+# The obvious thing here is `npm ci --omit=dev`, and it does NOT work:
+# `npm ci` installs the tree the LOCK FILE records, and `--omit=dev`
+# only prunes when the tree is rebuilt. npm 10 installs all 326 locked
+# packages - the whole vitest/jsdom/formiojs/vite toolchain - even
+# with the flag. The image then carries 17 top-level packages where
+# the service needs ONE.
+#
+# So the runtime stage installs from `package.json` with the
+# devDependencies REMOVED, and with no lock file. That resolves the
+# production tree from the registry, which is 1 package: json-logic-js.
+#
+# The lock is not consulted, and that is deliberate: the lock pins the
+# DEV tree, and the dev tree is not what ships. The build stage above
+# uses the lock, so the compiled output is still built against exactly
+# the pinned versions.
+COPY package.json ./
+RUN node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));delete p.devDependencies;delete p.scripts;fs.writeFileSync('package.json',JSON.stringify(p,null,2));" \
+ && npm install --omit=dev --no-package-lock --no-audit --no-fund \
+ && npm cache clean --force
 
 # The compiled output.
 COPY --from=build /build/dist/lib ./dist/lib

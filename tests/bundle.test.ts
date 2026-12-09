@@ -107,3 +107,62 @@ describe('the image', () => {
     expect(dockerfile).toMatch(/^EXPOSE 8080$/m);
   });
 });
+
+describe('the runtime image carries only what ships', () => {
+  /**
+   * The Dockerfile's CODE, with its comments removed.
+   *
+   * The Dockerfile explains WHY `npm ci` is wrong, and that
+   * explanation contains the literal text `npm ci` - so a text search
+   * cannot tell the comment from the command. The comments are
+   * stripped first.
+   */
+  const code = (text: string): string =>
+    text
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('#'))
+      .join('\n');
+
+  const runtime = code(
+    dockerfile.slice(dockerfile.indexOf('FROM node:22-bookworm-slim AS runtime')),
+  );
+
+  it('does not install the lock file in the runtime stage', () => {
+    // `npm ci` installs the tree the LOCK records, and `--omit=dev`
+    // only prunes when the tree is rebuilt. npm 10 installs all 326
+    // locked packages - the whole vitest/jsdom/vite toolchain - even
+    // with the flag. So the runtime stage must NOT use the lock.
+    expect(runtime).not.toMatch(/npm ci/);
+    expect(runtime).not.toMatch(/package-lock\.json/);
+  });
+
+  it('removes the devDependencies before installing', () => {
+    // A `npm install --omit=dev` WITH the lock file still installs the
+    // dev tree, because the lock is what npm resolves against. The
+    // devDependencies have to be GONE from the manifest.
+    expect(runtime).toMatch(/delete p\.devDependencies/);
+    expect(runtime).toMatch(/npm install --omit=dev/);
+  });
+
+  it('still uses the lock in the BUILD stage', () => {
+    // The compiled output is built against exactly the pinned
+    // versions, so the build stage keeps the lock.
+    const build = code(
+      dockerfile.slice(
+        dockerfile.indexOf('FROM node:22-bookworm-slim AS build'),
+        dockerfile.indexOf('FROM node:22-bookworm-slim AS runtime'),
+      ),
+    );
+    expect(build).toMatch(/npm ci/);
+    expect(build).toMatch(/COPY package\.json package-lock\.json/);
+  });
+
+  it('declares only a production dependency in package.json', () => {
+    // The whole production surface. If this grows, the image grows
+    // with it, and the growth is deliberate rather than accidental.
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>;
+    };
+    expect(Object.keys(pkg.dependencies ?? {})).toEqual(['json-logic-js']);
+  });
+});

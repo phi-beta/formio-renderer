@@ -276,6 +276,12 @@ the image, so stopping and starting the bundle keeps them. The
 published forms are static documents and need no JavaScript to be
 filled in.
 
+The image carries only what the service actually needs at runtime —
+one package. The build toolchain (vitest, jsdom, formiojs, vite)
+stays in the build stage and never reaches the runtime, so the
+shipped image has no test tooling and no dev dependency advisories
+in it.
+
 #### Tokens
 
 The service holds two kinds of thing and they are guarded differently.
