@@ -186,7 +186,15 @@ export function CataloguePicker({
         if (bucket.length === 0) return null;
         return (
           <div key={hue} className="fx-catalogue-family">
-            <h4 className="fx-catalogue-family-title">{hueLabel(hue)}</h4>
+            {/*
+              The heading level matters. The family title sits under
+              the aside's "Presentation" heading, which is an h2 - so
+              this is an h3. A heading that skips a level is a
+              WCAG 2.4.10 failure and it breaks the screen-reader
+              outline: a person navigating by heading would land on
+              a level with nothing above it.
+            */}
+            <h3 className="fx-catalogue-family-title">{hueLabel(hue)}</h3>
             <div className="fx-template-grid" role="radiogroup" aria-label={`${hueLabel(hue)} themes`}>
               {bucket.map((template) => {
                 const selected = template.id === form.templateId;

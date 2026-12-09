@@ -58,7 +58,9 @@
     "lint": "tsc --noEmit -p tsconfig.test.json",
     "serve": "npm run build:lib && node dist/lib/server/cli.js --port 8080",
     "serve:dev": "tsx src/server/cli.ts --port 8080",
-    "build:studio": "vite build --config vite.studio.config.ts"
+    "build:studio": "vite build --config vite.studio.config.ts",
+    "a11y:live": "python scripts/a11y-live-scan.py",
+    "a11y:all": "python scripts/a11y-standalone-scan.py && python scripts/a11y-live-scan.py"
   },
   "dependencies": {
     "json-logic-js": "^2.0.5"

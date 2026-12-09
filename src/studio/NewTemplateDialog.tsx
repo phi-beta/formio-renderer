@@ -112,7 +112,13 @@ export function NewTemplateDialog({
   return (
     <div className="fx-modal" role="dialog" aria-modal="true" aria-label="New template">
       <div className="fx-modal__panel">
-        <h3 className="fx-modal__title">New template</h3>
+        {/*
+          The dialog's title is a heading in the page's outline. The
+          studio's title is an h1, so this is an h2 - a heading that
+          skipped a level would break the outline a screen-reader
+          person navigates by.
+        */}
+        <h2 className="fx-modal__title">New template</h2>
 
         <div className="fx-field">
           <label className="fx-label" htmlFor="fx-new-template-name">
