@@ -79,11 +79,18 @@ export function CataloguePicker({
       grouped.set(hue, []);
     }
     for (const template of shownTemplates) {
-      // The catalogue knows each theme's hue; the template id carries
-      // the slug, so the theme is looked up rather than the hue
-      // guessed at from the slug's spelling.
+      // The catalogue knows each theme's families; the template id
+      // carries the slug, so the theme is looked up rather than the
+      // family guessed at from the slug's spelling.
+      //
+      // The CANONICAL family is the bucket, not the brand's. The
+      // registry derives a brand's theme-to-hue mapping by
+      // nearest-colour match, so the nq brand calls its burgundy
+      // themes "orange" - grouping by that would show five orange
+      // swatches under "burgundy" in one brand and ten under
+      // "orange" in the other.
       const theme = catalogueThemeForId(template.id);
-      const bucket = grouped.get(theme?.hue ?? 'grey');
+      const bucket = grouped.get(theme?.canonicalHue ?? 'grey');
       if (bucket) {
         bucket.push(template);
       }

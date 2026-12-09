@@ -65,6 +65,37 @@ if (!existsSync(registryPath)) {
 
 const themes = [];
 
+/*
+ * The canonical family of each theme.
+ *
+ * The registry derives a BRAND's theme-to-hue mapping by nearest-colour
+ * match, so a brand whose palette has no true burgundy folds its
+ * burgundy themes into orange, and so on. The brand's own naming is
+ * what the artefact carries, and it is what the brand's CSS is built
+ * from - so that is what we read.
+ *
+ * But the CANONICAL family is the theme's identity. "Cardinal" is a
+ * burgundy theme whatever the brand calls it, and a picker that
+ * groups by the brand's naming would show the same family under a
+ * different name in each brand. So the canonical catalogue is read
+ * too, and both are recorded.
+ */
+function readCanonicalFamilies(registryRoot) {
+  const catPath = join(registryRoot, 'core', 'spectrum-default-catalogue.json');
+  if (!existsSync(catPath)) return new Map();
+  const cat = JSON.parse(readFileSync(catPath, 'utf8'));
+  const families = new Map();
+  for (const [family, entries] of Object.entries(cat.families ?? {})) {
+    for (const entry of entries) {
+      const slug = typeof entry === 'string' ? entry : entry.slug;
+      if (typeof slug === 'string') families.set(slug, family);
+    }
+  }
+  return families;
+}
+
+const canonicalFamilies = readCanonicalFamilies(registryPath);
+
 for (const brand of BRANDS) {
   const dir = join(registryPath, 'brands', brand.slug, 'artifacts', 'theme-json');
   if (!existsSync(dir)) {
@@ -91,6 +122,7 @@ for (const brand of BRANDS) {
         slug: parsed.slug,
         name: parsed.name,
         hue: typeof parsed.hue === 'string' ? parsed.hue : 'grey',
+        canonicalHue: canonicalFamilies.get(parsed.slug) ?? (typeof parsed.hue === 'string' ? parsed.hue : 'grey'),
         mode: parsed.mode,
         tokens: parsed.tokens,
       });
@@ -98,13 +130,29 @@ for (const brand of BRANDS) {
   }
 }
 
+
+
 // A stable order: brand, then hue, then slug, then mode. The file is
 // regenerated on every run, so a stable order keeps the diff readable.
-const HUE_ORDER = ['blue', 'purple', 'burgundy', 'amber', 'orange', 'green', 'grey', 'chrome'];
+//
+// The hue order is the CANONICAL catalogue's family order. The
+// registry owns it, so it is read from there rather than restated
+// here - a second copy of the family order is a second thing to
+// forget to update.
+const HUE_ORDER = (() => {
+  const catPath = join(registryPath, 'core', 'spectrum-default-catalogue.json');
+  if (!existsSync(catPath)) {
+    throw new Error(
+      `the canonical catalogue is missing at ${catPath} - the registry owns the family order`,
+    );
+  }
+  const cat = JSON.parse(readFileSync(catPath, 'utf8'));
+  return Object.keys(cat.families ?? {});
+})();
 themes.sort((a, b) => {
   if (a.brand !== b.brand) return a.brand < b.brand ? -1 : 1;
-  const ha = HUE_ORDER.indexOf(a.hue);
-  const hb = HUE_ORDER.indexOf(b.hue);
+  const ha = HUE_ORDER.indexOf(a.canonicalHue);
+  const hb = HUE_ORDER.indexOf(b.canonicalHue);
   if (ha !== hb) return (ha === -1 ? 99 : ha) - (hb === -1 ? 99 : hb);
   if (a.slug !== b.slug) return a.slug < b.slug ? -1 : 1;
   return MODES.indexOf(a.mode) - MODES.indexOf(b.mode);

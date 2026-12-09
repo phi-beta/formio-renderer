@@ -124,6 +124,55 @@ describe('the bundled catalogue', () => {
 });
 
 describe.skipIf(!registryPresent)('the catalogue is in step with the registry', () => {
+  it('gives every theme its canonical family, in every brand', () => {
+    // REGRESSION. The registry derives a BRAND's theme-to-hue mapping
+    // by nearest-colour match, so a brand whose palette has no true
+    // burgundy folds its burgundy themes into orange. The brand's
+    // naming is kept on `hue` - that is what the brand's CSS is built
+    // from - but the theme's IDENTITY is the canonical family, and it
+    // must be the same in both brands. Otherwise "Cardinal" is a
+    // different colour family in each brand, and a picker grouped by
+    // the brand's naming shows the same family under two names.
+    const canonicalFamilies = new Map<string, string>();
+    const cataloguePath = join(REGISTRY, 'core', 'spectrum-default-catalogue.json');
+    const canonical = JSON.parse(readFileSync(cataloguePath, 'utf8')) as {
+      families?: Record<string, unknown[]>;
+    };
+    for (const [family, members] of Object.entries(canonical.families ?? {})) {
+      for (const member of members) {
+        const slug = typeof member === 'string' ? member : (member as { slug?: string }).slug;
+        if (typeof slug === 'string') canonicalFamilies.set(slug, family);
+      }
+    }
+
+    const mismatches = CATALOGUE_THEMES.filter(
+      (theme) => theme.canonicalHue !== canonicalFamilies.get(theme.slug),
+    );
+    expect(mismatches.map((t) => `${t.brand}/${t.slug}`)).toEqual([]);
+  });
+
+  it('groups the themes by their canonical family', () => {
+    // The picker groups by the canonical family, so each family must
+    // hold the themes the canonical catalogue says it holds - in
+    // every brand, and in every mode.
+    for (const brand of CATALOGUE_BRANDS) {
+      for (const mode of CATALOGUE_MODES) {
+        const grouped = themesByHue(brand.slug, mode);
+        const sizes = [...grouped.values()].map((v) => v.length);
+        expect(sizes.reduce((a, b) => a + b, 0)).toBe(51);
+      }
+    }
+
+    // And the families are the canonical ones, with the canonical
+    // counts: blue 10, purple 10, burgundy 5, amber 5, orange 10,
+    // green 5, grey 3, chrome 3.
+    const grouped = themesByHue('nq', 'light');
+    expect(grouped.get('blue')?.length).toBe(10);
+    expect(grouped.get('burgundy')?.length).toBe(5);
+    expect(grouped.get('chrome')?.length).toBe(3);
+    expect(grouped.get('orange')?.length).toBe(10);
+  });
+
   it('matches what the registry currently builds', () => {
     // Re-read the registry and rebuild the fingerprint. If the
     // registry has changed since the catalogue was generated, this
@@ -154,11 +203,30 @@ describe.skipIf(!registryPresent)('the catalogue is in step with the registry', 
     }
 
     const MODES = ['light', 'dark', 'high-contrast'];
-    const HUES = ['blue', 'purple', 'burgundy', 'amber', 'orange', 'green', 'grey', 'chrome'];
+
+    // The generator sorts by the CANONICAL family - the theme's
+    // identity, the same in every brand. The registry's own
+    // theme-to-hue mapping is brand-specific (a brand whose palette
+    // has no true burgundy folds its burgundy themes into orange),
+    // so sorting by the brand's naming would produce a different
+    // order and a different fingerprint.
+    const canonicalFamilies = new Map<string, string>();
+    const cataloguePath = join(REGISTRY, 'core', 'spectrum-default-catalogue.json');
+    const canonical = JSON.parse(readFileSync(cataloguePath, 'utf8')) as {
+      families?: Record<string, unknown[]>;
+    };
+    for (const [family, members] of Object.entries(canonical.families ?? {})) {
+      for (const member of members) {
+        const slug = typeof member === 'string' ? member : (member as { slug?: string }).slug;
+        if (typeof slug === 'string') canonicalFamilies.set(slug, family);
+      }
+    }
+    const HUES = Object.keys(canonical.families ?? {});
+
     entries.sort((a, b) => {
       if (a.brand !== b.brand) return a.brand < b.brand ? -1 : 1;
-      const ha = HUES.indexOf(a.hue);
-      const hb = HUES.indexOf(b.hue);
+      const ha = HUES.indexOf(canonicalFamilies.get(a.slug) ?? a.hue);
+      const hb = HUES.indexOf(canonicalFamilies.get(b.slug) ?? b.hue);
       if (ha !== hb) return (ha === -1 ? 99 : ha) - (hb === -1 ? 99 : hb);
       if (a.slug !== b.slug) return a.slug < b.slug ? -1 : 1;
       return MODES.indexOf(a.mode) - MODES.indexOf(b.mode);

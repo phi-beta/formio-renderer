@@ -31,6 +31,11 @@ import {
   getTemplate,
   publishDocument,
 } from '../dist/lib/core/index.js';
+import {
+  catalogueThemeForId,
+  catalogueThemeToTemplate,
+} from '../dist/lib/catalogue/catalogue-templates.js';
+import { NEUTRAL } from '../dist/lib/core/theme/templates.js';
 
 function arg(name) {
   const i = process.argv.indexOf(name);
@@ -48,10 +53,29 @@ const schema = JSON.parse(readFileSync(resolve(formPath), 'utf-8'));
 const templateFile = arg('--template');
 const template = templateFile ? readFileSync(resolve(templateFile), 'utf-8') : undefined;
 
+/*
+ * The theme.
+ *
+ * `--theme` names a built-in template OR a catalogue theme
+ * (`catalogue:nq:arctic:light`). The catalogue themes are the
+ * workspace's own, so they are the same themes the studio's picker
+ * offers - a document published from the command line looks the same
+ * as one published from the studio.
+ */
 const themeId = arg('--theme');
-const theme = themeId
-  ? getTemplate(themeId)?.tokens
-  : BUILT_IN_TEMPLATES.find((t) => t.id === 'noetroniq-light')?.tokens;
+const catalogueTheme = themeId ? catalogueThemeForId(themeId) : undefined;
+const theme = catalogueTheme
+  ? catalogueThemeToTemplate(catalogueTheme, NEUTRAL).tokens
+  : themeId
+    ? getTemplate(themeId)?.tokens
+    : BUILT_IN_TEMPLATES.find((t) => t.id === 'noetroniq-light')?.tokens;
+
+if (themeId && !theme) {
+  console.error(
+    `unknown theme "${themeId}" - use a built-in template id, or a catalogue id like catalogue:nq:arctic:light`,
+  );
+  process.exit(2);
+}
 
 const action = arg('--action');
 const method = arg('--method');

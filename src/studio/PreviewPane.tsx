@@ -12,9 +12,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { FormRenderer } from '../react/FormRenderer.js';
 import type { FormDefinition } from '../core/registry/registry.js';
-import { resolveTemplate } from '../core/registry/registry.js';
-import { DEFAULT_TEMPLATE_ID } from '../core/theme/templates.js';
 import type { FormTemplate } from '../core/theme/theme.js';
+import { resolveStudioTemplate } from './resolveTemplate.js';
 
 /** Props for the preview pane. */
 export interface PreviewPaneProps {
@@ -31,7 +30,7 @@ export function PreviewPane({ form, templates, onSubmit }: PreviewPaneProps): Re
   const [submitted, setSubmitted] = useState<Record<string, unknown> | undefined>(undefined);
 
   const template = useMemo(
-    () => resolveTemplate(form, templates, DEFAULT_TEMPLATE_ID),
+    () => resolveStudioTemplate(form, templates),
     [form, templates],
   );
 

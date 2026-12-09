@@ -37,8 +37,22 @@ export interface CatalogueTheme {
   readonly slug: string;
   /** The theme's display name. */
   readonly name: string;
-  /** The hue family the theme belongs to. */
+  /**
+   * The hue family the theme belongs to IN THIS BRAND.
+   *
+   * The registry derives a brand's theme-to-hue mapping by
+   * nearest-colour match, so a brand whose palette has no true
+   * burgundy folds its burgundy themes into orange. This is the
+   * brand's own naming, and it is what the brand's CSS is built from.
+   */
   readonly hue: string;
+  /**
+   * The theme's CANONICAL hue family - its identity, independent of
+   * the brand. "Cardinal" is a burgundy theme whatever the brand
+   * calls it, so a picker grouped by the brand's naming would show
+   * the same family under a different name in each brand.
+   */
+  readonly canonicalHue: string;
   /** The mode this entry is the theme in. */
   readonly mode: ThemeMode;
   /** The catalogue's 51-token map for this theme-mode. */
@@ -56,6 +70,7 @@ interface RawCatalogue {
     slug: string;
     name: string;
     hue: string;
+    canonicalHue: string;
     mode: string;
     tokens: Record<string, string>;
   }>;
@@ -70,6 +85,7 @@ export const CATALOGUE_THEMES: readonly CatalogueTheme[] = catalogue.themes.map(
   slug: t.slug,
   name: t.name,
   hue: t.hue,
+  canonicalHue: t.canonicalHue,
   mode: t.mode as ThemeMode,
   tokens: t.tokens,
 }));
@@ -81,7 +97,12 @@ export const CATALOGUE_BRANDS: ReadonlyArray<{ readonly slug: CatalogueBrand; re
 /** The modes, in display order. */
 export const CATALOGUE_MODES = catalogue.modes as readonly ThemeMode[];
 
-/** The hue families, in display order. */
+/**
+ * The hue families, in display order.
+ *
+ * This is the CANONICAL order - the theme's identity, the same in
+ * every brand. The brand's own naming is on each theme's `hue`.
+ */
 export const CATALOGUE_HUES = catalogue.hueOrder;
 
 /**
@@ -149,7 +170,7 @@ export function themesByHue(
     grouped.set(hue, []);
   }
   for (const theme of themesForBrandAndMode(brand, mode)) {
-    const bucket = grouped.get(theme.hue);
+    const bucket = grouped.get(theme.canonicalHue);
     if (bucket) {
       bucket.push(theme);
     }
