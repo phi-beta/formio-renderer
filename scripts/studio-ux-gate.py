@@ -180,6 +180,7 @@ def main() -> int:
                     ("scripts/studio-polish.py", "the polish gate"),
                     ("scripts/studio-page-layout.py", "the page-layout gate"),
                     ("scripts/studio-appearance.py", "the appearance gate"),
+                    ("scripts/studio-centre-column.py", "the centre-column gate"),
                 ]
                 for rel, label in gates:
                     p = ROOT / rel

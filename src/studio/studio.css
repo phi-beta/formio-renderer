@@ -2102,12 +2102,76 @@
   The preview is the answer to "what am I making", so it belongs
   beside the work, not 3,000 px below it in another column.
 */
+/*
+ * THE CENTRE COLUMN.
+ *
+ * The preview is the focal point, so it is FIRST and it is BIG. The
+ * editor sits beneath it.
+ *
+ * It used to be a side-by-side split - 616 px of editor beside a
+ * 288 px preview - which made the preview the smaller of the two, and
+ * the Layout panel's secondary page preview (346 px) wider than the
+ * primary one (288 px). The hierarchy was inverted on screen.
+ *
+ * Stacked, the preview gets the width of the column and the editor
+ * gets the height it needs. Neither is fighting for the other.
+ */
 .fx-studio__work {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 288px;
+  /*
+    The preview takes the height it needs, up to its cap. The editor
+    takes the REST and scrolls INSIDE ITSELF.
+
+    The alternative - both sized to their content - means the editor's
+    action area (the unsaved-changes banner and the Save button) ends
+    up below the fold, because the preview grew. And if the editor
+    scrolls the column instead, the banner is off-screen too.
+
+    So: preview above, sized to content up to a cap; editor below,
+    filling the rest, scrolling within itself. Both are always
+    present, and neither pushes the other away.
+  */
+  grid-template-rows: minmax(320px, 42vh) minmax(0, 1fr);
   gap: var(--studio-gap);
-  align-items: start;
+  align-items: stretch;
+  /*
+    The column is a GRID ITEM of the centre column, which has a
+    fixed height and scrolls internally. Without `height: 100%` the
+    work column is sized by its CONTENT, so `1fr` resolves to the
+    editor's full height rather than to what is left over - and the
+    editor does not scroll, so its banner and Save button sit below
+    the fold.
+  */
+  height: 100%;
   min-height: 0;
+}
+
+/*
+ * The editor's own header - the mode switcher moved here.
+ *
+ * It used to be a permanent full-width band above the centre column,
+ * so choosing between three ways of doing one thing occupied the top
+ * of the focal area permanently. It now sits directly above the
+ * editor it selects: the relationship is spatial.
+ */
+.fx-studio__panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #e3e7ed;
+  margin-bottom: var(--studio-gap);
+  padding-bottom: 8px;
+}
+
+/*
+ * Inside the editor's header the switcher is a compact segmented
+ * control rather than a full-width band.
+ */
+.fx-studio__panel-head .fx-studio__modes {
+  border-bottom: 0;
+  margin-bottom: 0;
+  padding-bottom: 0;
 }
 
 .fx-studio__preview {
@@ -2115,8 +2179,15 @@
   border: 1px solid #e3e7ed;
   border-radius: 12px;
   padding: var(--studio-gap);
-  position: sticky;
-  top: 0;
+  /*
+    NOT STICKY.
+
+    It was `position: sticky; top: 0` from the side-by-side era, when
+    the preview sat beside the editor and stuck while the editor
+    scrolled. Stacked above the editor, sticky made it OVERLAP the
+    editor - the preview ended at y = 551 and the editor started at
+    y = 470 - and the editor's action area fell outside the column.
+  */
 }
 
 /*
@@ -2130,13 +2201,37 @@
   drops below the editor instead - still beside the work, still
   visible, and the editor is not squeezed to fit next to it.
 */
-@media (max-width: 1560px) {
-  .fx-studio__work {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/*
+ * The preview is the focal point, so it gets a floor.
+ *
+ * Without a floor it collapses to whatever height its content happens
+ * to need, and the user scrolls past the thing they are judging by.
+ * 420 px is roughly a screen's worth of form.
+ *
+ * It also gets a CEILING, and this is the cost of stacking the
+ * preview above the editor. The editor's header carries the
+ * unsaved-changes banner and the Save button, and when the preview
+ * grew to fill the column those two fell below the fold - the
+ * warning about unsaved work was 27 px outside the visible column.
+ *
+ * So the preview takes what it needs, up to a limit, and the editor's
+ * header is always reachable. The preview scrolls internally when the
+ * form is taller than the limit; the column does not.
+ */
+.fx-studio__preview {
+  min-height: 320px;
+  max-height: 42vh;
+  overflow-y: auto;
+}
 
-  .fx-studio__preview {
-    position: static;
+/*
+ * Below 900 px the studio is one column and the editor's header has
+ * to wrap - the switcher and whatever sits beside it cannot share a
+ * line at that width.
+ */
+@media (max-width: 900px) {
+  .fx-studio__panel-head {
+    flex-wrap: wrap;
   }
 }
 
@@ -2300,4 +2395,54 @@
   .fx-field-list__row .fx-field--checkbox {
     align-self: start;
   }
+}
+
+/*
+ * THE PAGE LAYOUT PREVIEW, in the centre column.
+ *
+ * It sits under the live preview, and it is the thing the person sees
+ * when they are working on the LAYOUT - the page around the form, not
+ * the form itself.
+ */
+.fx-studio__page-preview {
+  margin-top: var(--studio-gap);
+  border-top: 1px solid #e3e7ed;
+  padding-top: var(--studio-gap);
+}
+
+.fx-studio__page-preview-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fx-text-muted);
+  margin: 0 0 8px;
+}
+
+/*
+ * The page preview fills the centre column's width - it is the
+ * widest thing on the page, because it is the page.
+ */
+.fx-studio__page-preview .fx-page-template__preview-frame {
+  width: 100%;
+  height: 520px;
+  border: 1px solid #e3e7ed;
+  border-radius: 6px;
+  background: #fff;
+}
+
+/*
+ * THE EDITOR PANEL.
+ *
+ * It scrolls inside itself. When the preview grew to fill the column,
+ * the editor's action area - the unsaved-changes banner and the Save
+ * button - fell below the fold, and the warning about unsaved work
+ * was 27 px outside the visible column.
+ *
+ * So the editor takes the space the preview leaves and scrolls within
+ * it. The banner and the button stay reachable.
+ */
+.fx-studio__panel {
+  overflow-y: auto;
+  min-height: 0;
 }

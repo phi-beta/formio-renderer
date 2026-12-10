@@ -18,27 +18,10 @@
  * the real fields in the real order, not placeholders.
  */
 
-import { useMemo, useState, type ReactNode } from 'react';
-import { renderForm } from '../core/template/render-form.js';
-import { previewDocument } from '../core/publish/publish.js';
+import { useState, type ReactNode } from 'react';
 import { resolvePageTemplate, PAGE_TEMPLATES } from '../core/template/page-templates.js';
 import type { FormDefinition } from '../core/registry/registry.js';
-import type { ThemeTokens } from '../core/theme/theme.js';
 
-/**
- * The title to put on the preview document.
- *
- * The preview is showing the author's page template, so the title comes
- * from the SCHEMA - the same source the published document reads it
- * from, so the preview's heading matches what will be published.
- */
-function previewTitle(schema: unknown): string {
-  if (typeof schema === 'object' && schema !== null) {
-    const title = (schema as { title?: unknown }).title;
-    if (typeof title === 'string' && title.length > 0) return title;
-  }
-  return 'Preview';
-}
 
 /** Props for the page template editor. */
 export interface PageTemplateEditorProps {
@@ -46,17 +29,6 @@ export interface PageTemplateEditorProps {
   form: Pick<FormDefinition, 'schema' | 'pageTemplate'>;
   /** Called when the template source changes. */
   onChange: (source: string | undefined) => void;
-  /** The id prefix for the preview. */
-  idPrefix?: string;
-  /**
-   * The theme the preview renders in.
-   *
-   * Without it the preview is always the library's default light
-   * tokens, which is how a person could apply a dark theme in the
-   * Design section and see a white page preview in the Layout
-   * section - two renderings of the same form, disagreeing.
-   */
-  theme?: ThemeTokens | undefined;
 }
 
 /**
@@ -69,36 +41,10 @@ export interface PageTemplateEditorProps {
 export function PageTemplateEditor({
   form,
   onChange,
-  idPrefix = 'preview',
-  theme,
 }: PageTemplateEditorProps): ReactNode {
   const [custom, setCustom] = useState(false);
 
   const source = form.pageTemplate ?? resolvePageTemplate(undefined);
-
-  const preview = useMemo(() => {
-    try {
-      const result = renderForm({
-        schema: form.schema,
-        template: source,
-        idPrefix,
-      });
-      // The preview is a DOCUMENT, not a fragment: a fragment carries no
-      // stylesheet, so the author would see the template's structure
-      // but not how it would actually look.
-      return {
-        html: previewDocument(result.html, previewTitle(form.schema), theme),
-        unsupported: result.unsupported,
-        error: undefined,
-      };
-    } catch (error) {
-      return {
-        html: '',
-        unsupported: [] as string[],
-        error: error instanceof Error ? error.message : String(error),
-      };
-    }
-  }, [form.schema, source, idPrefix, theme]);
 
   return (
     <section className="fx-page-template" aria-label="Page template">
@@ -179,50 +125,21 @@ export function PageTemplateEditor({
         </div>
       ) : null}
 
-      {preview.error ? (
-        <p className="fx-studio__error" role="alert">
-          {preview.error}
-        </p>
-      ) : null}
 
-      {preview.unsupported.length > 0 ? (
-        <div className="fx-page-template__warnings" role="status">
-          <p className="fx-page-template__warnings-title">Unsupported directives:</p>
-          <ul>
-            {preview.unsupported.map((directive) => (
-              <li key={directive}>
-                <code>[% {directive} %]</code>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      {/*
+        THERE IS NO PREVIEW HERE.
 
-      <div className="fx-page-template__preview">
-        <h3 className="fx-page-template__preview-title">Page preview</h3>
-        {/*
-          The preview renders in a SANDBOXED IFRAME, not inline.
+        There used to be one - a small page preview at the bottom of
+        this panel, in the inspector column, at 346 px wide. That is
+        WIDER than the studio's primary live preview (288 px), so the
+        secondary surface was the bigger one, and the person editing
+        the layout was judging it in a column they were not looking at.
 
-          The engine escapes every interpolated VALUE, but a template's
-          LITERAL text is markup by definition - a template is an HTML
-          document. So a template containing `<script>` would execute if
-          the preview were injected into the studio's own DOM, which
-          would let an uploaded template run script in the author's
-          session.
-
-          The iframe with `sandbox=""` (no allow-scripts, no
-          allow-same-origin) renders the markup visually while giving
-          it an opaque origin: no script execution, no access to the
-          studio's DOM, cookies or storage. It is a preview, so nothing
-          in it needs to be interactive.
-        */}
-        <iframe
-          className="fx-page-template__preview-frame"
-          title="Page template preview"
-          sandbox=""
-          srcDoc={preview.html}
-        />
-      </div>
+        The page preview is now in the CENTRE column, beside the live
+        preview, and it appears when the Layout section is the one
+        being inspected. One preview, in the focal area, showing the
+        thing the person is working on.
+      */}
     </section>
   );
 }

@@ -38,7 +38,9 @@ import { NewTemplateDialog } from './NewTemplateDialog.js';
 import { PageTemplateEditor } from './PageTemplateEditor.js';
 import { PublishPanel } from './PublishPanel.js';
 import { ServiceSettings } from './ServiceSettings.js';
+import { isWizardSchema } from '../core/publish/publish.js';
 import { PreviewPane } from './PreviewPane.js';
+import { PageLayoutPreview } from './PageLayoutPreview.js';
 import { StudioGroup } from './StudioGroup.js';
 import { resolveFormAppearance } from './appearance.js';
 import type { FormDefinition } from '../core/registry/registry.js';
@@ -64,6 +66,21 @@ export type StudioMode = 'paste' | 'freeform' | 'generate';
  * - `service`  - the operator's two tokens.
  * - `templates`- what templates exist and what to do with them.
  */
+/**
+ * The title the page layout preview shows at the top of the page.
+ *
+ * It comes from the SCHEMA, the same source the published document
+ * reads it from, so the preview's heading matches what will be
+ * published.
+ */
+function pagePreviewTitle(schema: unknown): string {
+  if (typeof schema === 'object' && schema !== null) {
+    const title = (schema as { title?: unknown }).title;
+    if (typeof title === 'string' && title.length > 0) return title;
+  }
+  return 'Preview';
+}
+
 export type InspectorSection = 'design' | 'layout' | 'publish' | 'service' | 'templates';
 
 /** The inspector's sections, in the order they appear in the tab strip. */
@@ -508,122 +525,177 @@ const [inspectorSection, setInspectorSection] = useState<InspectorSection>('desi
             other two - but it sits to the RIGHT of a separator, so the
             strip reads "two editors | a way to start".
           */}
-          <div className="fx-studio__modes">
-            <div className="fx-studio__tabs" role="tablist" aria-label="Authoring method">
-              {(['paste', 'freeform'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  id={`fx-tab-${value}`}
-                  aria-selected={mode === value}
-                  aria-controls={`fx-panel-${value}`}
-                  className={`fx-tab-button${mode === value ? ' fx-tab-button--active' : ''}`}
-                  onClick={() => {
-                    /*
-                     * Switching authoring method unmounts the current
-                     * editor, so the guard asks first when there is
-                     * unsaved work.
-                     *
-                     * This is the most likely accidental action in the
-                     * studio — a person clicks "Freeform" to see the
-                     * structured view of what they just pasted, and the
-                     * paste is gone.
-                     */
-                    confirmDiscard(() => setMode(value));
-                  }}
-                >
-                  {value === 'paste' ? 'Paste JSON' : 'Freeform'}
-                </button>
-              ))}
-            </div>
-
-            <span className="fx-studio__modes-separator" aria-hidden="true" />
-
-            <div className="fx-studio__tabs" role="tablist" aria-label="Start from a description">
-              <button
-                type="button"
-                role="tab"
-                id="fx-tab-generate"
-                aria-selected={mode === 'generate'}
-                aria-controls="fx-panel-generate"
-                className={`fx-tab-button fx-tab-button--generator${mode === 'generate' ? ' fx-tab-button--active' : ''}`}
-                onClick={() => {
-                  confirmDiscard(() => setMode('generate'));
-                }}
-              >
-                Generate with AI
-              </button>
-            </div>
-          </div>
 
           <div className="fx-studio__work">
+              {/*
+                THE PREVIEW IS THE FOCAL POINT, AND IT IS IN THE CENTRE.
+
+                The live preview is the answer to "what am I making", and
+                the studio used to put it last in the right column - so
+                seeing the effect of an edit meant scrolling past 3,000
+                px of settings, and then the preview sat alone in a
+                column of its own.
+
+                Now it is ABOVE the editor, and it is the widest thing
+                on the page. It used to be a side-by-side split - 616 px
+                of editor beside a 288 px preview - which made the
+                preview the smaller of the two, and the Layout panel's
+                secondary page preview (346 px) WIDER than the primary
+                one. The hierarchy was inverted on screen.
+
+                The preview is no longer collapsible: a focal point that
+                can be hidden is not one.
+              */}
+              <section
+                className="fx-studio__preview"
+                id="fx-studio-preview"
+                aria-label="Live preview"
+              >
+                {selected ? (
+                  <>
+                    <PreviewPane
+                      form={selected}
+                      templates={availableTemplates}
+                      {...(onSubmit ? { onSubmit: (data: Record<string, unknown>) => onSubmit(selected, data) } : {})}
+                    />
+
+                    {/*
+                      THE PAGE LAYOUT PREVIEW, IN THE CENTRE.
+
+                      The Layout section's page preview used to live in
+                      the inspector column, at 346 px - WIDER than the
+                      live preview it sat beneath, which was 288 px.
+                      The hierarchy was inverted on screen.
+
+                      It is a genuinely different surface from the live
+                      preview: the live preview is the interactive form,
+                      and the page preview is the PAGE AROUND the form -
+                      the chrome, the navigation, where the form sits.
+                      So when the person is working on the layout, that
+                      is the thing they need to judge, and it belongs
+                      where they are already looking.
+                    */}
+                    {inspectorSection === 'layout' ? (
+                      <div className="fx-studio__page-preview">
+                        <h2 className="fx-studio__page-preview-title">Page layout</h2>
+                        <PageLayoutPreview
+                          schema={selected.schema}
+                          pageTemplate={selected.pageTemplate}
+                          theme={appearance.template?.tokens}
+                          title={pagePreviewTitle(selected.schema)}
+                          isWizard={isWizardSchema(selected.schema)}
+                        />
+                      </div>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="fx-studio__empty">Save a form to see its preview.</p>
+                )}
+              </section>
+
             <div
               role="tabpanel"
               id={`fx-panel-${mode}`}
               aria-labelledby={`fx-tab-${mode}`}
               className="fx-studio__panel"
             >
-            {mode === 'paste' ? (
-              <SchemaEditor
-                key={selected?.id ?? 'new'}
-                form={selected}
-                onSave={handleSave}
-                onDirty={setDirty}
-                templates={availableTemplates}
-                saveState={editorSaveState}
-              />
-            ) : null}
+              <div className="fx-studio__panel-head">
+              {/*
+                THE MODE SWITCHER LIVES HERE NOW.
 
-            {mode === 'freeform' ? (
-              <FreeformEditor
-                key={selected?.id ?? 'new'}
-                form={selected}
-                onSave={handleSave}
-                onDirty={setDirty}
-                templates={availableTemplates}
-                saveState={editorSaveState}
-              />
-            ) : null}
+                It used to be a full-width band above the centre
+                column - a permanent row occupying the top of the
+                focal area to choose between three ways of doing one
+                thing, in a column whose preview half was 288 px.
 
-            {mode === 'generate' ? (
-              <GeneratePanel
-                key={selected?.id ?? 'new'}
-                form={selected}
-                {...(generate ? { generate } : {})}
-                onSave={handleSave}
-                onDirty={setDirty}
-                templates={availableTemplates}
-                saveState={editorSaveState}
-              />
-            ) : null}
+                It is now the editor's own header, because it CHOOSES
+                THE EDITOR. It sits directly above the editor it
+                selects, so the relationship is spatial rather than
+                something the eye has to work out across the column.
+              */}
+            <div className="fx-studio__modes">
+              <div className="fx-studio__tabs" role="tablist" aria-label="Authoring method">
+                {(['paste', 'freeform'] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    id={`fx-tab-${value}`}
+                    aria-selected={mode === value}
+                    aria-controls={`fx-panel-${value}`}
+                    className={`fx-tab-button${mode === value ? ' fx-tab-button--active' : ''}`}
+                    onClick={() => {
+                      /*
+                       * Switching authoring method unmounts the current
+                       * editor, so the guard asks first when there is
+                       * unsaved work.
+                       *
+                       * This is the most likely accidental action in the
+                       * studio — a person clicks "Freeform" to see the
+                       * structured view of what they just pasted, and the
+                       * paste is gone.
+                       */
+                      confirmDiscard(() => setMode(value));
+                    }}
+                  >
+                    {value === 'paste' ? 'Paste JSON' : 'Freeform'}
+                  </button>
+                ))}
+              </div>
+
+              <span className="fx-studio__modes-separator" aria-hidden="true" />
+
+              <div className="fx-studio__tabs" role="tablist" aria-label="Start from a description">
+                <button
+                  type="button"
+                  role="tab"
+                  id="fx-tab-generate"
+                  aria-selected={mode === 'generate'}
+                  aria-controls="fx-panel-generate"
+                  className={`fx-tab-button fx-tab-button--generator${mode === 'generate' ? ' fx-tab-button--active' : ''}`}
+                  onClick={() => {
+                    confirmDiscard(() => setMode('generate'));
+                  }}
+                >
+                  Generate with AI
+                </button>
+              </div>
             </div>
-
-            {/*
-              THE PREVIEW IS THE FOCAL POINT, AND IT IS IN THE CENTRE.
-
-              The live preview is the answer to "what am I making", and
-              the studio used to put it last in the right column - so
-              seeing the effect of an edit meant scrolling past 3,000
-              px of settings, and then the preview sat alone in a
-              column of its own.
-
-              Now it is beside the editor. Both are live, both are
-              visible, and neither is far from the other. The preview
-              is no longer collapsible: a focal point that can be
-              hidden is not one.
-            */}
-            <section className="fx-studio__preview" id="fx-studio-preview" aria-label="Live preview">
-              {selected ? (
-                <PreviewPane
+              </div>
+              {mode === 'paste' ? (
+                <SchemaEditor
+                  key={selected?.id ?? 'new'}
                   form={selected}
+                  onSave={handleSave}
+                  onDirty={setDirty}
                   templates={availableTemplates}
-                  {...(onSubmit ? { onSubmit: (data: Record<string, unknown>) => onSubmit(selected, data) } : {})}
+                  saveState={editorSaveState}
                 />
-              ) : (
-                <p className="fx-studio__empty">Save a form to see its preview.</p>
-              )}
-            </section>
+              ) : null}
+
+              {mode === 'freeform' ? (
+                <FreeformEditor
+                  key={selected?.id ?? 'new'}
+                  form={selected}
+                  onSave={handleSave}
+                  onDirty={setDirty}
+                  templates={availableTemplates}
+                  saveState={editorSaveState}
+                />
+              ) : null}
+
+              {mode === 'generate' ? (
+                <GeneratePanel
+                  key={selected?.id ?? 'new'}
+                  form={selected}
+                  {...(generate ? { generate } : {})}
+                  onSave={handleSave}
+                  onDirty={setDirty}
+                  templates={availableTemplates}
+                  saveState={editorSaveState}
+                />
+              ) : null}
+            </div>
           </div>
         </main>
 
@@ -784,7 +856,6 @@ const [inspectorSection, setInspectorSection] = useState<InspectorSection>('desi
                     <StudioGroup title="Layout" level={3}>
                       <PageTemplateEditor
                         form={selected}
-                        theme={appearance.template?.tokens}
                         onChange={(pageTemplate) => {
                           void registry.update(selected.id, { pageTemplate });
                         }}

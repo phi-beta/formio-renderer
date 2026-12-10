@@ -425,8 +425,13 @@ function readTitle(schema: unknown): string {
  *
  * A schema is a wizard when its display is `wizard`. Form.io's own
  * convention: the top-level panels of a wizard form become its pages.
+ *
+ * Exported because the studio's live preview has to make the same
+ * choice the published document makes - if the preview shows a
+ * single-page form and the published document shows a wizard, the
+ * preview is not showing the form.
  */
-function isWizardSchema(schema: unknown): boolean {
+export function isWizardSchema(schema: unknown): boolean {
   return (
     typeof schema === 'object' &&
     schema !== null &&

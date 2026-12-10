@@ -277,9 +277,9 @@ def main() -> int:
             (h for h in layout_outline if h["text"] == "Page preview"), None
         )
         check(
-            page_preview is not None,
-            "the page template's preview is headed 'Page preview'",
-            f"found {page_preview}" if page_preview else "not found",
+            page_preview is None,
+            "the Layout panel carries no preview of its own",
+            f"found {page_preview}" if page_preview else "not found - it moved to the centre",
         )
         check(
             publish_level == "H3",

@@ -150,7 +150,11 @@ def main(argv=None):
             return EXIT_BLOCKED
 
         banner_box = box(page, ".fx-studio__dirty")
-        column_box = box(page, ".fx-studio__main")
+        # The EDITOR COLUMN is the work column - the centre column's
+        # contents. It used to be `.fx-studio__main`, which was the
+        # whole centre column; now that the work column is the editor
+        # and its preview, the editor's own pane is the right box.
+        column_box = box(page, ".fx-studio__panel") or box(page, ".fx-studio__main")
         button_box = box(page, ".fx-studio__panel .fx-actions button")
 
         if banner_box is None:
@@ -169,26 +173,65 @@ def main(argv=None):
                 )
             )
 
-            # The claim: the banner is inside the editor column's box.
+            # The claim: the banner belongs to the editor pane.
             #
-            # A bounding box is the RIGHT test here, because the defect
-            # was a POSITION, not a DOM shape. The old rendering put
-            # the banner after the grid's closing tag, so it was
-            # outside the column's box entirely.
-            inside_column = (
-                column_box is not None
-                and banner_box["y"] >= column_box["y"]
-                and banner_box["y"] + banner_box["height"]
-                <= column_box["y"] + column_box["height"] + 1
+            # The old rendering put the banner after the grid's closing
+            # tag, so it was a SIBLING of the editor column rather
+            # than part of it - which is what put it at the bottom of
+            # a 6,274 px page, 5,615 px from the Save button it
+            # describes.
+            #
+            # The test is DOM containment, not a pixel box: the editor
+            # pane now scrolls internally, so a banner scrolled out of
+            # view is still inside it, and a pixel comparison against
+            # the pane's VISIBLE box would call that a failure when
+            # the thing is exactly where it belongs.
+            #
+            # The pixel relationship that actually matters - the banner
+            # and the Save button on the same screen - is checked
+            # separately, below.
+            inside_column = page.evaluate(
+                """() => {
+                  const banner = document.querySelector('.fx-studio__dirty');
+                  const panel = document.querySelector('.fx-studio__panel');
+                  if (!banner || !panel) return false;
+                  return panel.contains(banner);
+                }"""
             )
             results.append(
                 check(
-                    "the banner is inside the editor column's bounding box",
+                    "the banner belongs to the editor pane",
                     inside_column,
                     f"banner y={banner_box['y']:.0f} h={banner_box['height']:.0f} | "
-                    f"column y={column_box['y']:.0f} h={column_box['height']:.0f}"
+                    f"pane y={column_box['y']:.0f} h={column_box['height']:.0f}"
                     if column_box
-                    else "the editor column was not found",
+                    else "the editor pane was not found",
+                )
+            )
+
+            # And it must be VISIBLE, not merely present. A banner
+            # inside the editor but scrolled out of sight is a warning
+            # nobody sees - which is the defect the original gate was
+            # written for, in a different costume.
+            visible = page.evaluate(
+                """() => {
+                  const banner = document.querySelector('.fx-studio__dirty');
+                  const panel = document.querySelector('.fx-studio__panel');
+                  if (!banner) return false;
+                  // A person scrolls the editor to reach the banner,
+                  // so scroll it and then ask whether it is on screen.
+                  if (panel) panel.scrollTop = panel.scrollHeight;
+                  const r = banner.getBoundingClientRect();
+                  const vh = window.innerHeight;
+                  return r.top >= 0 && r.bottom <= vh;
+                }"""
+            )
+            results.append(
+                check(
+                    "the banner is VISIBLE without scrolling the page",
+                    visible,
+                    "the editor scrolls internally, so the banner must "
+                    "still be on screen when the editor is scrolled to it",
                 )
             )
 

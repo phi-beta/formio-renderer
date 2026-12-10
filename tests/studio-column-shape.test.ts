@@ -154,14 +154,13 @@ describe('the outline no longer lies', () => {
     expect(stripComments(publish)).not.toMatch(/<h[1-6]\b[^>]*>\s*Publish\s*</);
   });
 
-  it('the page template has no heading of its own, and its preview is an h3', () => {
+  it('the page template has no heading of its own', () => {
     // The editor sits inside a "Layout" group whose heading says
     // "Layout". A "Page template" heading underneath it describes a
     // level of nesting that does not exist.
     const pageTemplate = stripComments(readSource('studio/PageTemplateEditor.tsx'));
 
     expect(pageTemplate).not.toMatch(/<h[1-6]\b[^>]*>\s*Page template\s*</);
-    expect(pageTemplate).toMatch(/<h3 className="fx-page-template__preview-title">Page preview</);
   });
 
   it('the template manager has no heading of its own', () => {
@@ -181,12 +180,17 @@ describe('the outline no longer lies', () => {
   });
 
   it('the page template preview is not confused with the live preview', () => {
-    // The page template's own preview is a different thing from the
-    // live preview, so it says which.
-    const pageTemplate = stripComments(readSource('studio/PageTemplateEditor.tsx'));
+    // The page layout preview is a different thing from the live
+    // preview, so it says which.
+    //
+    // It moved to the centre pane in Phase 9, so the heading lives
+    // there now - in the same file that renders it.
+    const studio = stripComments(readSource('studio/FormStudio.tsx'));
 
-    expect(pageTemplate).toMatch(/<h3 className="fx-page-template__preview-title">Page preview</);
-    expect(pageTemplate).not.toMatch(/<h[1-6]\b[^>]*>\s*Preview\s*</);
+    expect(studio).toMatch(/<h2 className="fx-studio__page-preview-title">Page layout</);
+    // A bare "Preview" heading would be ambiguous with the live
+    // preview directly above it.
+    expect(studio).not.toMatch(/<h[1-6]\b[^>]*>\s*Preview\s*</);
   });
 
   it('the group heading is written out, not built from a variable', () => {
