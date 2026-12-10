@@ -931,3 +931,101 @@ still React-state-only and never reaches the published document; the
 shared catalogue at `E:\github\noetroniq-ux-registry` is untouched; and
 form.io's component `type` values are unchanged — only the visible
 labels were humanised.
+
+---
+
+### Finding 32 - The Layout tab showed no page-layout preview, and choosing a layout appeared to change nothing
+
+**Reported by the author, in the plainest terms:** *"no distinct preview is
+shown when looking at the layout tab, and no changes appear selecting
+different layout options other than 'write my own' which displays
+customizable template HTML"*.
+
+**Status: fixed.**
+
+**What was measured.** My first answer to "do the layout selections affect
+the preview?" was that they did - the DOM differed between the four
+templates. **That answer was wrong, and it was wrong in the exact way the
+author's screen was right.** The DOM differed; the SCREEN did not. A
+previous measurement had compared the rendered markup of the four
+templates and found them distinct - 2,256 / 2,546 / 2,330 / 2,277 bytes -
+and concluded the selection worked. It did work. It was just that
+**nothing was visible.**
+
+Three independent causes, each sufficient on its own.
+
+**Cause 1 - the preview was painted over.** The page-layout preview was a
+CHILD of the live preview's row, and that row is capped at `42vh`. The
+page preview is taller than that, so it overflowed the row and the
+editor's panel - the next grid row - painted straight over it.
+
+Measured: the preview's heading sat at **y = 683**; the editor's JSON
+textarea occupied the same place; `elementFromPoint` at the preview's own
+top and middle returned `fx-author__meta` and the textarea. **309 px of
+the preview were unreachable.** The author saw the live form and the
+editor, and no page preview at all.
+
+*Fixed*: on the Layout tab the page-layout preview now **replaces** the
+live preview in the preview slot. It is the thing being judged there, it
+gets the focal area, and nothing can overlap it. After the fix: the
+preview section is **y 131-551**, the editor panel **y 567-975**, and
+`elementFromPoint` at the preview's heading returns the heading itself.
+
+**Cause 2 - the page template's classes had no CSS.** `fx-page__section`,
+`fx-site__nav`, `fx-site__nav-list` and their siblings carried **no rules
+at all** - not in the studio's stylesheet, not in the published
+document's. "Sectioned" and "With navigation" differed only in invisible
+DOM. The document changed; how it looked did not.
+
+*Fixed*: the page template's own layout rules now exist, in the published
+document's stylesheet so the studio's preview and the published output
+render identically. "Sectioned" gives each field its own bordered card;
+the navigation gets a visible bar.
+
+**Cause 3 - the navigation rendered empty.** The "With navigation" template
+renders links from `nav`, which a TENANT supplies when it publishes. The
+studio has no site pages to list, so the region was a `<nav>` containing
+an empty `<ul>` - **0 px tall, zero links**. The screenshot showed a
+faint empty strip above the form.
+
+*Fixed*: the studio supplies **sample navigation** to the PREVIEW only -
+three inert links (Home / About / Contact) - so the choice reads as "this
+page has navigation". The published document carries the tenant's own
+`nav`, or none. **The sample never enters a published document**, and a
+unit test asserts that.
+
+**After the fix, measured in the browser:**
+
+| Layout | nav | nav links | nav height | sections | card border |
+|---|---|---|---|---|---|
+| Default | 0 | 0 | - | 1 | - |
+| With navigation | 1 | 3 | **50 px** | 0 | - |
+| Sectioned | 0 | 0 | - | **5** | **1 px** |
+| Multi-page | 0 | 0 | - | 0 | - |
+
+The published document carries the same CSS and the same distinctions
+(navigated: 1 `<nav>`; sectioned: 3 `<section>` elements).
+
+**The a11y regression that came with the fix.** Making the preview
+section the scroll container introduced
+`scrollable-region-focusable` - a scrollable region a keyboard user
+cannot reach. The section now carries `tabindex="0"`.
+
+**Verification.** A new browser gate, `scripts/studio-layout-preview.py`
+(16 checks), asserts that the Layout tab shows a page-layout preview,
+that it is inside the preview section, that it does not overlap the
+editor, that it is the topmost thing painted at its own position, that
+the live preview is not shown alongside it, that the scrollable preview is
+keyboard reachable, and that each layout choice produces a VISIBLY
+different result. Wired into the aggregate gate (**15/15**).
+
+Proven against the defect by three mutations, each of which turns it red:
+M1 (the preview moved back inside the live preview's row) - 3 checks
+red; M2 (the navigation CSS neutralised) - 1 check red; M3 (the sectioned
+card border removed) - 1 check red.
+
+**The lesson.** *"The DOM differs"* is not *"the user can see it"*. The
+first measurement compared rendered markup and called the feature working.
+The author's screen disagreed, and the screen was right. **A check that
+compares markup proves the markup changed; only a check that compares
+PAINT can prove the author can see it.**

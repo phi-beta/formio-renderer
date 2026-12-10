@@ -252,6 +252,63 @@ body {
  */
 .fx-page__section { margin: 0 0 2.5rem; }
 .fx-page__section:last-child { margin-bottom: 0; }
+/*
+ * A SECTIONED page puts each field in its own bordered card. The
+ * sections were in the markup but carried no rule at all, so
+ * "Sectioned" looked EXACTLY like "Default" - the selection changed
+ * the document and nothing about how it looked.
+ */
+.fx-page--sectioned .fx-page__body { display: flex; flex-direction: column; gap: 1rem; }
+.fx-page--sectioned .fx-page__section {
+  margin: 0;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--fx-border);
+  border-radius: 8px;
+  background: var(--fx-surface);
+}
+.fx-page--sectioned .fx-page__section .fx-field:last-child { margin-bottom: 0; }
+/*
+ * A NAVIGATED page puts a site bar above the content. The bar was
+ * an empty element - the studio has no site pages to list - so it
+ * rendered as nothing. It is given a visible frame so the choice
+ * reads as "this page has navigation" rather than "this page has
+ * an invisible 0px strip".
+ */
+.fx-site { display: flex; flex-direction: column; min-height: 100%; }
+.fx-site__nav {
+  display: block;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--fx-border);
+  background: var(--fx-surface);
+}
+.fx-site__nav-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fx-site__nav-item { margin: 0; }
+.fx-site__nav-link { color: inherit; text-decoration: none; font-weight: 600; }
+.fx-site__nav-link:hover { text-decoration: underline; }
+.fx-site__main { flex: 1 1 auto; padding-top: 1.5rem; }
+/*
+ * A WIZARD page shows its progress. The step counter is only there
+ * for a wizard, so on an ordinary form the page must still look
+ * right.
+ */
+.fx-page--wizard .fx-page__body { display: flex; flex-direction: column; gap: 1rem; }
+.fx-page--wizard .fx-page__progress {
+  display: inline-block;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: var(--fx-surface);
+  border: 1px solid var(--fx-border);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
 .fx-page__form { margin: 0; }
 .fx-field { margin-bottom: 1.1rem; }
 .fx-label { display: block; font-weight: 600; margin-bottom: 0.3rem; }

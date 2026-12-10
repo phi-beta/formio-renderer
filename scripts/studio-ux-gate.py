@@ -182,6 +182,7 @@ def main() -> int:
                     ("scripts/studio-appearance.py", "the appearance gate"),
                     ("scripts/studio-centre-column.py", "the centre-column gate"),
                     ("scripts/studio-catalogue-contrast.py", "the catalogue-contrast gate"),
+                    ("scripts/studio-layout-preview.py", "the layout-preview gate"),
                 ]
                 for rel, label in gates:
                     p = ROOT / rel

@@ -48,6 +48,7 @@ else is about hierarchy, feedback, and one missing guard.
 | 9a | The appearance - the theme/template seam | **done** | `eb5ab49` |
 | 9b | The centre pane | **done** | `f31d489` |
 | 9c | The catalogue's button contrast | **done** | `1f27948` |
+| 9d | The Layout tab's page-layout preview | **done** | see the commit |
 
 ---
 

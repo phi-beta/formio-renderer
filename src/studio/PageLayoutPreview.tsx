@@ -68,6 +68,22 @@ export interface PageLayoutPreviewResult {
  * WHERE to show the result - the centre pane, or the Layout panel -
  * without rendering it twice.
  */
+/**
+ * Sample navigation for the preview.
+ *
+ * The "With navigation" page template renders a list of links from
+ * `nav`, which a tenant supplies when it publishes. The studio has no
+ * site pages to list, so the preview supplies a representative set.
+ *
+ * These are PREVIEW ONLY - they are not part of the published
+ * document, and they are not links out of the studio.
+ */
+const SAMPLE_NAV: ReadonlyArray<{ href: string; label: string }> = [
+  { href: '#home', label: 'Home' },
+  { href: '#about', label: 'About' },
+  { href: '#contact', label: 'Contact' },
+];
+
 export function renderPageLayout(options: PageLayoutPreviewProps): PageLayoutPreviewResult {
   const { schema, pageTemplate, theme, idPrefix = 'preview', title, isWizard = false } = options;
   try {
@@ -76,6 +92,21 @@ export function renderPageLayout(options: PageLayoutPreviewProps): PageLayoutPre
       schema,
       template: source,
       idPrefix,
+      /*
+        SAMPLE NAVIGATION.
+
+        The "With navigation" template renders a list of links from
+        `nav`, which a TENANT supplies. The studio has no site pages,
+        so without this the nav region rendered EMPTY - a 0px strip
+        with no links - and the choice looked like it did nothing at
+        all.
+
+        The sample shows the SHAPE of the region, so the author can
+        see that the template produces a navigation bar and where the
+        form sits in relation to it. It is clearly a sample: the links
+        are inert and say so.
+      */
+      globals: { nav: SAMPLE_NAV },
     });
     return {
       // The preview is a DOCUMENT, not a fragment: a fragment carries no

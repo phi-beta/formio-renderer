@@ -549,31 +549,40 @@ const [inspectorSection, setInspectorSection] = useState<InspectorSection>('desi
               <section
                 className="fx-studio__preview"
                 id="fx-studio-preview"
-                aria-label="Live preview"
+                aria-label={inspectorSection === 'layout' ? 'Page layout' : 'Live preview'}
+                /*
+                  The page-layout preview is taller than this slot, so
+                  this box scrolls. A scrollable region must be
+                  reachable by KEYBOARD, so it carries a tabindex -
+                  otherwise a keyboard user cannot scroll it and the
+                  a11y scan flags `scrollable-region-focusable`.
+                */
+                tabIndex={0}
               >
                 {selected ? (
                   <>
-                    <PreviewPane
-                      form={selected}
-                      templates={availableTemplates}
-                      {...(onSubmit ? { onSubmit: (data: Record<string, unknown>) => onSubmit(selected, data) } : {})}
-                    />
-
                     {/*
-                      THE PAGE LAYOUT PREVIEW, IN THE CENTRE.
+                      ON THE LAYOUT TAB, THE PAGE LAYOUT IS THE PREVIEW.
 
-                      The Layout section's page preview used to live in
-                      the inspector column, at 346 px - WIDER than the
-                      live preview it sat beneath, which was 288 px.
-                      The hierarchy was inverted on screen.
+                      The live preview answers "what am I making"; the
+                      page-layout preview answers "what will the PAGE
+                      around it look like". They are different
+                      surfaces, and the Layout tab is about the second
+                      one.
 
-                      It is a genuinely different surface from the live
-                      preview: the live preview is the interactive form,
-                      and the page preview is the PAGE AROUND the form -
-                      the chrome, the navigation, where the form sits.
-                      So when the person is working on the layout, that
-                      is the thing they need to judge, and it belongs
-                      where they are already looking.
+                      Showing both at once put the page preview in a
+                      42vh row it could not fit in, so it overflowed the
+                      row and the editor's panel - the next grid row -
+                      painted straight over it. The preview's heading
+                      sat at y = 683, the editor's JSON textarea
+                      occupied the same place, and 309 px of the preview
+                      were unreachable. The author saw the live form
+                      and the editor, and no page preview at all.
+
+                      On this tab the page-layout preview takes the
+                      preview slot INSTEAD of the live one: it is the
+                      thing being judged, it gets the full focal area,
+                      and nothing can overlap it.
                     */}
                     {inspectorSection === 'layout' ? (
                       <div className="fx-studio__page-preview">
@@ -586,7 +595,13 @@ const [inspectorSection, setInspectorSection] = useState<InspectorSection>('desi
                           isWizard={isWizardSchema(selected.schema)}
                         />
                       </div>
-                    ) : null}
+                    ) : (
+                      <PreviewPane
+                        form={selected}
+                        templates={availableTemplates}
+                        {...(onSubmit ? { onSubmit: (data: Record<string, unknown>) => onSubmit(selected, data) } : {})}
+                      />
+                    )}
                   </>
                 ) : (
                   <p className="fx-studio__empty">Save a form to see its preview.</p>

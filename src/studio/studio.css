@@ -2180,6 +2180,17 @@
   border-radius: 12px;
   padding: var(--studio-gap);
   /*
+    The page-layout preview is taller than this slot, so this box is
+    the scroll container.
+
+    A scrollable region must be REACHABLE BY KEYBOARD - otherwise a
+    keyboard user cannot scroll it, and the a11y scan flags it as
+    `scrollable-region-focusable`. The preview section carries a
+    `tabindex` so it can take focus.
+  */
+  overflow-y: auto;
+  min-height: 0;
+  /*
     NOT STICKY.
 
     It was `position: sticky; top: 0` from the side-by-side era, when
@@ -2405,10 +2416,33 @@
  * the form itself.
  */
 .fx-studio__page-preview {
-  margin-top: var(--studio-gap);
-  border-top: 1px solid #e3e7ed;
-  padding-top: var(--studio-gap);
+  /*
+    The page-layout preview now OCCUPIES the live preview's slot on
+    the Layout tab - it replaces it rather than sitting under it.
+
+    It used to be a CHILD of the live preview's row, which is capped
+    at 42vh. It is taller than that, so it overflowed the row and
+    the editor's panel - the next grid row - painted straight over
+    it. 309 px of the preview were unreachable, and the author saw
+    the live form and the editor and no page preview at all.
+
+    Replacing the live preview removes the overlap entirely: the
+    preview section now holds exactly one thing.
+
+    The SECTION is the scroll container (it is focusable, so the
+    keyboard can reach it); this box grows to fit its content.
+  */
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
+.fx-studio__page-preview-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 0 0 var(--studio-gap);
+  flex: 0 0 auto;
+}
+
 
 .fx-studio__page-preview-title {
   font-size: 0.8125rem;
