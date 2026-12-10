@@ -52,6 +52,18 @@ polish. Everything else is design.
 
 ### 1. CRITICAL — Switching forms silently discards unsaved work
 
+**FIXED in `558152e`.** The studio now asks before it discards
+unsaved work: switching forms or tabs while the editor is dirty raises a
+confirmation dialog, and the edit is kept unless the person confirms. There
+is no "do not warn again" option — the plan forbids one, and a warning that
+can be silenced is a warning that will be silenced.
+
+The mechanism was two lines of source: `onSelect` cleared the dirty flag
+*before* anything asked, and the editor was remounted on selection (`key`),
+discarding its local state. Both are now gone — the dirty flag is consulted
+first, and the editor's state survives a tab switch.
+
+
 **Confirmed.** Edit a form, click another form in the list, click back: the
 edit is gone. No warning, no prompt, no undo.
 
@@ -68,6 +80,12 @@ consulted. This is the single most important thing to fix: it is the difference
 between a tool people trust and a tool they lose work in.
 
 ### 2. CRITICAL — Switching tabs discards unsaved work
+
+**FIXED in `558152e`.** Switching tabs while the editor is dirty
+now asks before discarding, the same as switching forms. The tab panel no
+longer remounts the editor on a mode change, so the paste survives a trip to
+the structured view and back.
+
 
 **Confirmed.** Paste JSON → Freeform → Paste JSON loses the pasted edit, for
 the same reason: the tab panel renders `<SchemaEditor key={selected?.id}>` and
@@ -229,28 +247,50 @@ gone — the group owns the name. The preview no longer repeats the form's
 name either: the `h1` already says it, and saying it twice is the name said
 twice for a person who did not ask for it.
 
-### 9. MEDIUM — The three tabs do not look like three ways to do one thing
+### 9. MEDIUM — The three tabs do not look like three ways to do one thing — **FIXED in `96a0363`**
 
-"Paste JSON", "Freeform", "Generate with AI" sit in a tab strip, but they are
+"Paste JSON", "Freeform", "Generate with AI" sat in a tab strip, but they were
 not peers:
 
 - Paste JSON and Freeform are **two editors for the same form**, with
   independent state (see finding 2).
-- Generate with AI is a **generator**, and in the shipped demo it is inert —
-  it says *"No generator is configured. Pass a generate function to the studio
+- Generate with AI is a **generator**, and in the shipped demo it is inert — it
+  said *"No generator is configured. Pass a generate function to the studio
   to enable this path."*
 
-Nothing in the UI distinguishes "a tab that edits what I have" from "a tab
-that creates something new". The Generate tab's message is also developer-facing
-prose in a user-facing surface.
+Nothing in the UI distinguished "a tab that edits what I have" from "a tab
+that creates something new", and the Generate tab's message was
+developer-facing prose in a user-facing surface.
 
-### 10. MEDIUM — The form's identity is not visible where you are working
+**The after-state.** The two editors share one tablist ("Authoring method");
+the generator sits in its own ("Start from a description"), separated by a
+rule. The pair reads as a pair. The generator's empty state now says
+**"Generating needs a model. You can paste a Form.io schema instead."** — and
+points at the paste path, which stays the escape hatch for any schema the
+structured editor cannot express.
 
-The centre column's heading is "Form studio" (the app). The form's name
-appears only as `h1 Race Registration` at the bottom of the right column, in the
-preview. The editor itself is a bare JSON textarea with a "Name" and
-"Description" field above it — but no indication of **which** form you are
+### 10. MEDIUM — The form's identity is not visible where you are working — **FIXED in `96a0363`**
+
+The centre column's heading was "Form studio" (the app). The form's name
+appeared only as `h1 Race Registration` at the bottom of the right column, in
+the preview. The editor itself was a bare JSON textarea with a "Name" and
+"Description" field above it — but no indication of **which** form you were
 editing, and no breadcrumb.
+
+**The after-state.** The centre column now opens with an h2:
+**"Editing Race Registration"** in the two editors, and **"Start a new form"**
+in the generator.
+
+The heading says "Editing ⟨name⟩", not the bare name, and that difference is
+deliberate. The studio's h1 is already "Race Registration", so a bare name
+here would put **two headings with the same accessible name** on one page — and
+a screen-reader person hearing the same name twice cannot tell whether they
+have moved. "Editing Race Registration" is a different name, so it answers
+"which form am I editing?" without adding a second copy of the same heading.
+
+It also matters because **the studio's header is not sticky**: a person who
+scrolls down a long centre column loses the h1, and with it the answer. The
+editor's heading stays.
 
 ### 11. MEDIUM — The publish panel's copy is long, and it is the wrong shape
 
@@ -265,9 +305,9 @@ not part of the form's content. Burying two operator settings inside the
 "Presentation" column, under prose about publishing, is a structural error, not
 a copy error.
 
-### 12. MEDIUM — The freeform editor's type dropdown shows raw type names
+### 12. MEDIUM — The freeform editor's type dropdown shows raw type names — **FIXED in `96a0363`**
 
-The dropdown lists `textfield`, `textarea`, `email`, `password`, `url`,
+The dropdown listed `textfield`, `textarea`, `email`, `password`, `url`,
 `phoneNumber`, `number`, `currency`, `checkbox`, `radio`, `selectboxes`,
 `select`, `datetime`, `day`, `time`, `file`, `signature`, `survey`, `hidden`.
 
@@ -275,6 +315,19 @@ These are form.io's component keys. They are the right identifiers for
 compatibility and the wrong labels for a person. "textfield" should be "Text
 field"; `selectboxes` should be "Radio buttons"; `datetime` should be
 "Date and time".
+
+**The after-state.** The dropdown now shows human words — "Text field",
+"Long text", "Email address", "Password", "Website address", "Phone number",
+"Number", "Amount", … — and each option carries a description in its `title`
+attribute, so the explanation is available on hover without making the
+dropdown itself taller.
+
+**The values are unchanged.** The option's `value` is still form.io's own key,
+because that is what goes into the schema, and a form authored here has to be a
+form form.io can open. Only the text a person reads changed. The mapping lives
+in `src/studio/component-type-labels.ts` — one place, so the dropdown and the
+field list cannot drift — and it is **studio-only**: the renderer does not
+import it, so a published form carries none of it.
 
 ### 13. LOW — The left column's form list carries a delete button next to every name
 
