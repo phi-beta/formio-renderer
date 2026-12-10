@@ -117,7 +117,7 @@ dirty flag has to be *restored* when the write fails — the editor releases
 the work the moment it hands the schema over, so a failed save would
 otherwise leave it existing nowhere.
 
-### 5. HIGH — The right column is 6,157 px and the preview is the last thing in it
+### 5. HIGH — The right column is 6,157 px and the preview is the last thing in it — **FIXED in `67e9945`**
 
 The column stacks, in order: theme catalogue (3,190 px) → theme detail (531) →
 page template (413) → publish (708) → templates (657) → **live preview (532)**.
@@ -129,6 +129,13 @@ of a 6,000-pixel scroll. Above the fold you get "Presentation" and a wall of
 The balance is wrong: **the right column holds 15× the content of the editor
 it is supposed to support.** The left column is 438 px; the right is 6,157 px.
 
+**Now.** The column is five titled groups — Preview, Theme, Layout, Publish,
+Templates — and the preview is the FIRST one. Measured: the preview group
+starts at **y = 112**, where it used to start at **y = 5,701**. The column's
+height is unchanged (the groups are a reorganisation, not a reduction), but
+what is above the fold is now the thing you are making. The catalogue's
+3,190 px remain, and Phase 4 is what collapses them.
+
 ### 6. HIGH — All 51 themes render at once, with no search and no filter
 
 The catalogue is a 3,190-px block of swatches in 8 family sections. To find
@@ -138,7 +145,7 @@ to collapse a family.
 This is the single largest contributor to the column's height, and it is the
 easiest to fix.
 
-### 7. MEDIUM — "Presentation" is the wrong name for the column
+### 7. MEDIUM — "Presentation" is the wrong name for the column — **FIXED in `67e9945`**
 
 The column is headed "Presentation" and contains the theme picker, the page
 template editor, the publish panel, the template manager *and* the live
@@ -148,7 +155,11 @@ central.
 The heading also tells a person nothing about where to look for the thing they
 came for.
 
-### 8. MEDIUM — The heading outline puts the form's name last
+**Now.** The umbrella heading is gone. Each of the five things is its own
+group with its own name — Preview, Theme, Layout, Publish, Templates — so the
+column says what is in it instead of naming one of its five parts.
+
+### 8. MEDIUM — The heading outline puts the form's name last — **FIXED in `67e9945`**
 
 ```
 h1  Form studio
@@ -171,6 +182,27 @@ Two problems:
   buried at the end, in a column the user may never scroll to. A screen-reader
   user navigating by heading reaches the studio's chrome long before they reach
   the form they are editing.
+
+**Now.** The form's name is the studio's `h1`, and the app name is the
+subtitle, so the document starts with the thing the document is about. The
+five column groups are `h2` peers. Measured after:
+
+```
+h1  Race Registration          ← the form being edited, first
+  h2  Preview
+  h2  Theme
+    h3  Blue … Chrome           (8 families)
+  h2  Layout
+    h3  Page preview
+  h2  Publish
+  h2  Templates
+```
+
+"Publish" is no longer nested under "Page template", and the headings that
+repeated their group heading ("Page template", "Templates", "Publish") are
+gone — the group owns the name. The preview no longer repeats the form's
+name either: the `h1` already says it, and saying it twice is the name said
+twice for a person who did not ask for it.
 
 ### 9. MEDIUM — The three tabs do not look like three ways to do one thing
 

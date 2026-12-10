@@ -37,7 +37,7 @@ else is about hierarchy, feedback, and one missing guard.
 | — | The goal contract + the gate | **done** | `d34cc69`, `d885056` |
 | 1 | The two data-loss bugs | **done** | `558152e` |
 | 2 | The save state, next to the work | **done** | `0850d81` |
-| 3 | The right column gets a shape | **not started** | — |
+| 3 | The right column gets a shape | **done** | `67e9945` |
 | 4 | The theme catalogue becomes findable | **not started** | — |
 | 5 | The editor says what it is | **not started** | — |
 | 6 | The operator settings move out of the content column | **not started** | — |
