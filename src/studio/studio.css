@@ -1004,6 +1004,22 @@
   gap: 8px;
 }
 
+/*
+  The `hidden` attribute must WIN over the display above.
+
+  The UA stylesheet's `[hidden] { display: none }` is a low-
+  specificity rule, so a class that sets `display: grid` beats it -
+  and the element stays on screen while announcing itself as hidden.
+  That is the worst of both: the panel is visible to a person and
+  invisible to a screen reader.
+
+  The family panels are closed with `hidden`, so this rule has to
+  be there or a closed family is still painted.
+*/
+.fx-template-grid[hidden] {
+  display: none;
+}
+
 .fx-template {
   display: flex;
   flex-direction: column;
@@ -1483,6 +1499,92 @@
   margin: 0 0 var(--fx-space-2, 8px);
   font-size: 0.78rem;
   color: #55606d;
+}
+
+/*
+  THE SEARCH BOX.
+
+  Above the catalogue, filtering on a theme's name and its family.
+  It is the highest-leverage change in the studio's usability work:
+  it collapses 3,190 px of swatches to a handful of results for
+  anyone who knows the name they are looking for.
+*/
+.fx-catalogue-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-space-1, 4px);
+  margin-bottom: var(--fx-space-2, 8px);
+}
+
+.fx-catalogue-search__label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #55606d;
+}
+
+.fx-catalogue-search__input {
+  font: inherit;
+  font-size: 0.8125rem;
+  padding: 6px 8px;
+  color: #1c2b3a;
+  background: #ffffff;
+  border: 1px solid #c9d3de;
+  border-radius: 4px;
+}
+
+.fx-catalogue-search__input:focus-visible {
+  outline: 2px solid #1c56b3;
+  outline-offset: 1px;
+}
+
+/*
+  THE FAMILY DISCLOSURE.
+
+  A family is a heading and a grid. The heading is a button, so the
+  disclosure state is announced with it and the whole heading is the
+  target rather than a small chevron.
+
+  The button is styled as plain text rather than as a browser button,
+  because the family title was already uppercase small-caps text -
+  a grey rounded box around "BLUE" would shout.
+*/
+.fx-catalogue-family-toggle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--fx-space-2, 8px);
+  width: 100%;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #55606d;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.fx-catalogue-family-toggle:hover {
+  color: #1c56b3;
+}
+
+.fx-catalogue-family-toggle:focus-visible {
+  outline: 2px solid #1c56b3;
+  outline-offset: 1px;
+}
+
+.fx-catalogue-family-count {
+  font-size: 0.7rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  /* The muted token, not a lighter grey of my own: a hand-picked
+     #7d8894 was 3.9:1 against the surface and failed the contrast
+     rule. The token is the one the rest of the studio uses. */
+  color: var(--fx-text-muted);
 }
 
 .fx-catalogue-family {

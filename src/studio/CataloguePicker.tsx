@@ -77,6 +77,18 @@ export function CataloguePicker({
   const [ownBrand, setOwnBrand] = useState<CatalogueBrand>('nq');
   const [ownMode, setOwnMode] = useState<ThemeMode>('light');
 
+  // The search text. Empty means "no filter".
+  const [query, setQuery] = useState('');
+
+  // Which families are open. A family that is not in here is closed.
+  //
+  // The families start CLOSED, because 51 swatches in eight open
+  // families is a 3,190-px block and the catalogue is the single
+  // largest contributor to the column's height. The family holding
+  // the current theme is always open - a person who is looking at a
+  // theme needs to see where it is.
+  const [openFamilies, setOpenFamilies] = useState<ReadonlySet<string>>(() => new Set());
+
   const brand = controlledBrand ?? ownBrand;
   const mode = controlledMode ?? ownMode;
 
@@ -108,12 +120,54 @@ export function CataloguePicker({
     [brand, mode],
   );
 
+  /*
+    THE SEARCH FILTERS WHAT IS SHOWN, NEVER WHAT IS AVAILABLE.
+
+    `shownTemplates` is the full set for this brand and mode - the
+    themes that exist. `filteredTemplates` is a subset of it - the
+    themes whose name or family matches the search. The picker keeps
+    the full set and renders the subset, so every theme stays
+    selectable and the registry's override of the catalogue is
+    untouched.
+
+    A search that narrowed the available set would be a different
+    feature: it would make a theme unreachable by typing the wrong
+    thing, and it would break the form's current template if the
+    search did not happen to match it.
+  */
+  const filteredTemplates = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (needle === '') return shownTemplates;
+
+    return shownTemplates.filter((template) => {
+      const theme = catalogueThemeForId(template.id);
+      // The theme's NAME is what a person searches for - "Arctic" -
+      // and its family is what they search by - "blue".
+      const name = theme?.name.toLowerCase() ?? template.name.toLowerCase();
+      const slug = theme?.slug.toLowerCase() ?? '';
+      // BOTH family namings match. The canonical family is the
+      // theme's identity; the brand's own naming is what this
+      // particular brand calls it. A brand whose palette has no true
+      // burgundy folds its burgundy themes into orange, so a person
+      // who searched "burgundy" would find nothing in that brand
+      // unless the brand's own name is searched too.
+      const canonicalFamily = (theme?.canonicalHue ?? '').toLowerCase();
+      const brandFamily = (theme?.hue ?? '').toLowerCase();
+      return (
+        name.includes(needle) ||
+        canonicalFamily.includes(needle) ||
+        brandFamily.includes(needle) ||
+        slug.includes(needle)
+      );
+    });
+  }, [shownTemplates, query]);
+
   const byHue = useMemo(() => {
     const grouped = new Map<string, FormTemplate[]>();
     for (const hue of CATALOGUE_HUES) {
       grouped.set(hue, []);
     }
-    for (const template of shownTemplates) {
+    for (const template of filteredTemplates) {
       // The catalogue knows each theme's families; the template id
       // carries the slug, so the theme is looked up rather than the
       // family guessed at from the slug's spelling.
@@ -131,7 +185,7 @@ export function CataloguePicker({
       }
     }
     return grouped;
-  }, [shownTemplates]);
+  }, [filteredTemplates]);
 
   return (
     <fieldset className="fx-fieldset">
@@ -177,25 +231,114 @@ export function CataloguePicker({
         </div>
       </div>
 
-      <p className="fx-catalogue-count">
-        {shownTemplates.length} themes
+      {/*
+        THE SEARCH BOX.
+
+        It is above the catalogue and it filters on the theme's name
+        and its family. It is a plain text input with a label, so
+        it is reachable by keyboard and announced by a screen reader.
+
+        It filters what is SHOWN, not what is available: every theme
+        stays selectable, and clearing the box brings all of them
+        back.
+      */}
+      <div className="fx-catalogue-search">
+        <label className="fx-catalogue-search__label" htmlFor="fx-catalogue-search">
+          Search themes
+        </label>
+        <input
+          id="fx-catalogue-search"
+          type="search"
+          className="fx-catalogue-search__input"
+          value={query}
+          placeholder="Arctic, blue, high contrast…"
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </div>
+
+      {/*
+        THE COUNT REFLECTS THE FILTER.
+
+        "51 themes" when nothing is filtered, "3 themes" when three
+        match. The count is the person's feedback that the search
+        did something, so it has to describe what is on screen rather
+        than what the catalogue holds.
+      */}
+      <p className="fx-catalogue-count" role="status">
+        {filteredTemplates.length === shownTemplates.length
+          ? `${shownTemplates.length} themes`
+          : `${filteredTemplates.length} of ${shownTemplates.length} themes`}
       </p>
 
       {CATALOGUE_HUES.map((hue) => {
         const bucket = byHue.get(hue) ?? [];
         if (bucket.length === 0) return null;
+
+        /*
+          A FAMILY IS A DISCLOSURE.
+
+          51 swatches in eight open families is a 3,190-px block, and
+          the catalogue is the single largest contributor to the
+          column's height. Collapsing the families collapses it.
+
+          Two things force a family open regardless of the person's
+          own choices:
+
+            - a SEARCH is active, because a filtered result that is
+              hidden behind a closed family is a result nobody can
+              see, and
+            - the family holds the form's CURRENT theme, because a
+              person looking at a theme needs to see where it is.
+
+          The heading is still an h3 - it sits under the "Theme"
+          group's h2 - and it is the BUTTON that toggles the family,
+          so the disclosure state is on the heading itself and a
+          screen reader announces it.
+        */
+        const searching = query.trim() !== '';
+        const holdsCurrent = bucket.some((template) => template.id === form.templateId);
+        const open = searching || holdsCurrent || openFamilies.has(hue);
+        const panelId = `fx-catalogue-family-${hue}`;
+
         return (
           <div key={hue} className="fx-catalogue-family">
             {/*
               The heading level matters. The family title sits under
-              the aside's "Presentation" heading, which is an h2 - so
-              this is an h3. A heading that skips a level is a
-              WCAG 2.4.10 failure and it breaks the screen-reader
-              outline: a person navigating by heading would land on
-              a level with nothing above it.
+              the "Theme" group's heading, which is an h2 - so this is
+              an h3. A heading that skips a level is a WCAG 2.4.10
+              failure and it breaks the screen-reader outline: a
+              person navigating by heading would land on a level
+              with nothing above it.
             */}
-            <h3 className="fx-catalogue-family-title">{hueLabel(hue)}</h3>
-            <div className="fx-template-grid" role="radiogroup" aria-label={`${hueLabel(hue)} themes`}>
+            <h3 className="fx-catalogue-family-title">
+              <button
+                type="button"
+                className="fx-catalogue-family-toggle"
+                aria-expanded={open}
+                aria-controls={panelId}
+                onClick={() => {
+                  setOpenFamilies((current) => {
+                    const next = new Set(current);
+                    if (next.has(hue)) {
+                      next.delete(hue);
+                    } else {
+                      next.add(hue);
+                    }
+                    return next;
+                  });
+                }}
+              >
+                <span className="fx-catalogue-family-name">{hueLabel(hue)}</span>
+                <span className="fx-catalogue-family-count">{bucket.length}</span>
+              </button>
+            </h3>
+            <div
+              id={panelId}
+              className="fx-template-grid"
+              role="radiogroup"
+              aria-label={`${hueLabel(hue)} themes`}
+              hidden={!open}
+            >
               {bucket.map((template) => {
                 const selected = template.id === form.templateId;
                 return (
