@@ -9,6 +9,10 @@ number below is a measurement; every claim is reproducible from the scripts in
 
 ## The verdict
 
+> **This verdict describes the studio as it was on 2026-12-10, BEFORE any
+> of the fixes.** It is kept as the record of the original review. The
+> current state is at the end of this document — twenty findings, all fixed.
+
 The studio **works**. Every capability it claims is there, the create/rename/
 duplicate/delete loop is sound, the theme catalogue is genuinely excellent, and
 the accessibility work (heading order, live regions, focus) is better than
@@ -433,3 +437,166 @@ the 404 is cached by the HTTP cache, which is shared across contexts in the
 same process. A second page in the same browser never asks, so a check
 measured that way passes against the defect it was written for.
 
+
+
+---
+
+## A second review: the PAGE, not the information architecture
+
+**All of the fifteen findings above are closed. This section is a separate
+review, and it is of a different thing.**
+
+Phases 1–7 asked where each piece of functionality sits and in what order
+it appears. They did not ask whether the **page** holds together — whether
+the three columns are balanced against each other, whether the header is
+chrome, or whether the type stack is one stack. The first fifteen findings
+were all found by reading the rendered result against a question about
+*content*. This review was of *layout*.
+
+It found five more defects, and two of them were found by the user rather
+than by me.
+
+### 16. CRITICAL — The right column was one unbounded stack, and it left a 3,038 px void
+
+**FIXED in `157d072`.**
+
+**Confirmed by measurement.** Six groups in a single column — Preview,
+Theme, Layout, Publish, Service, Templates — 104 controls over 3,717 px,
+with no shared rhythm between the groups (567 / 1,079 / 203 / 276 / 384 /
+735). The column's height set the **page's** height.
+
+The centre editor column ended at **y = 772**. The right column's content
+ran to **y = 3,810**. Because the grid was `align-items: start` and the
+page scrolled as a single document, scrolling past the editor left a
+**3,038 px void across the centre of the page** with a 380 px strip of
+settings hanging at the right edge. Captured at `scrollY = 1400`.
+
+**The after-state.** The right column is a **tabbed inspector** —
+Design / Layout / Publish / Service / Templates — with exactly one section
+on screen at a time. The page is **1,083 px** against an editor that ends
+at 764, and the void is gone.
+
+### 17. CRITICAL — The live preview was buried at the bottom of the settings stack
+
+**FIXED in `157d072`.**
+
+This one is a **judgement**, and the user made it: *"the right panel is
+heavily over-stacked with functionality; some of which should be a central
+focal point."*
+
+The preview was the first group in a column of 104 controls. It is the
+thing you are authoring **against** — so it belongs where you are looking.
+It is now in the **centre column**, beside the editor, starting at
+**y = 185**. The settings column is what it now is: a sidebar you dip
+into, not the main event.
+
+### 18. HIGH — The freeform rows wrapped inconsistently, and the tool buttons drifted off their fields
+
+**FIXED in `157d072`.**
+
+**Confirmed by measurement, and by looking.** The row was a wrapping flex
+row. The Label/Type pair sat on one line; Section/Required/tools dropped
+to a second; and the tool buttons (up / down / delete) ended up vertically
+aligned with the **checkbox** rather than with the fields they belong to.
+Across rows, the label field started at a **different x on different rows**,
+so the list read as ragged rather than as columns.
+
+**The after-state.** The row is a CSS grid with named areas
+(`'label type section required tools'`). Measured at 1600 and 1280:
+**one baseline per row** (`uniqueBottoms = 1`), every row's label at the
+same x. At 900 the row stacks cleanly instead — each field on its own
+line, all aligned.
+
+### 19. HIGH — The type dropdowns truncated their text, and nothing could detect it
+
+**FIXED in `157d072`.**
+
+`'Website address'` needs **166 px**; the column gave it **104**, so every
+type read `'Text fi...'`, `'Numb...'`, `'Email ...'`.
+
+**A note on the instrument, because the obvious one misses it.** A
+`<select>` reports its **own width** as `scrollWidth`, so the standard
+overflow check never fires — the text is simply cut off, with no overflow
+to detect. The real test is the **longest option's text** measured against
+the select's usable width, using a canvas at the select's own font. The
+gate now measures it that way, and the type column is 170 px.
+
+### 20. MEDIUM — The type stack was not one stack, and the buttons were Arial
+
+**FIXED in `157d072`.**
+
+The studio's `h1` asked for **Montserrat** and its body for **Inter**, with
+**no `@font-face` anywhere in the repo** and **no font asset in the built
+bundle** — so the heading resolved only because Montserrat happens to be
+installed on this machine. On any other machine it would fall back
+silently.
+
+Worse, the `⋯` menu buttons set **no `font-family` at all**, so they fell
+back to the UA default: **Arial**. Four buttons in the middle of an
+Inter page, and that is the single most visible tell that a surface was
+assembled rather than designed.
+
+**The after-state.** One token — `--fx-font` — used by the studio and the
+published surface alike. The buttons inherit it. The gate asserts that
+**no element falls back to the UA default**.
+
+### Also fixed: the studio's chrome was outside the border-box rule
+
+The studio's own chrome is not inside a `.fx-form`, so it never inherited
+the `border-box` rule. Every studio input's padding and border sat
+**outside** its declared width — which is what made the freeform row
+overflow its container by 26 px at every width. The rule now covers the
+studio's root as well.
+
+### The gate
+
+`scripts/studio-page-layout.py` — **32 checks**, and the 11th gate in the
+aggregate. It measures the void, the tab strip, the row baselines, the
+dropdown truncation and the font fallback.
+
+**Proven against the defects** (mutated, then reverted):
+
+| Mutation | Checks that went red |
+|---|---|
+| M1 — the freeform row reverted to `flex-wrap` | **6** |
+| M2 — the preview moved back into the right column | **7** |
+
+M2 reds include `there is a live preview` and `the page has no void below
+the editor` — the two checks that name the user's own complaint.
+
+`tests/studio-page-layout.test.ts` adds **8 source-level assertions** for
+the things a browser gate cannot see.
+
+
+---
+
+## Where it ended up
+
+**Twenty findings. All twenty fixed.** The studio was reviewed twice: once
+for its information architecture (findings 1–15) and once for its **page**
+(findings 16–20).
+
+| | Before | After |
+|---|---|---|
+| Page height | 6,274 px (7 screen-folds) | **1,083 px** |
+| The void below the editor | **3,038 px** | none |
+| The live preview's position | **y = 5,701** — last thing in a column of 104 controls | **y = 185** — beside the editor, in the centre |
+| The right column | 6 groups stacked, 3,717 px, no shared rhythm | **5 tabs, one section at a time** |
+| The freeform row | wrapping flex; tool buttons aligned with the checkbox | **a grid**; one baseline per row; columns aligned at every width |
+| The type dropdown | `'Text fi...'`, `'Numb...'` — truncated | full text; measured against the longest option |
+| The buttons | **Arial** — the UA default, because no `font-family` was set | one stack, inherited |
+| The heading font | Montserrat, with **no `@font-face`** in the repo | one token, `--fx-font`, used by the studio and the published surface alike |
+
+**The verification.** 722 tests passed / 1 skipped / 46 files; typecheck 0;
+a11y 10/10 across five surfaces with no skips; the aggregate browser gate
+11/11 under `cmd.exe`; and a dedicated page-layout gate of 32 checks,
+proven against the defects by mutation — reverting the freeform row to
+`flex-wrap` reds 6 checks, and moving the preview back into the right
+column reds 7, including `there is a live preview` and `the page has no void
+below the editor`.
+
+**What did not change.** The published end-user surface carries no
+authoring chrome; the renderer and the core still import nothing from
+`src/studio`; the service token is still React-state-only and never reaches
+the published document; and form.io's component `type` values are
+unchanged — only the visible labels were humanised.

@@ -44,6 +44,7 @@ else is about hierarchy, feedback, and one missing guard.
 | 5 | The editor says what it is | **done** | `96a0363` |
 | 6 | The operator settings move out of the content column | **done** | `d4a8ecd` |
 | 7 | Polish | **done** | `f3d1858` |
+| 8 | The page itself | **done** | `157d072` |
 
 ---
 
@@ -464,6 +465,153 @@ than presenting an empty textarea.
 
 ---
 
+## Phase 8 — The studio as a professional surface
+
+Phases 1–7 fixed the studio's **information architecture** and its
+**content ordering**. They did not touch the **page**: the grid, the
+header, the column balance and the type stack were never the subject of
+the plan, and they do not pass a professional review.
+
+### 8.0 The measurements this phase is built on
+
+Measured at 1600x1000 against the built bundle, 2026-12-10:
+
+| Measure | Value | Reading |
+|---|---|---|
+| Right column height | 3,717 px | Six groups in one stream |
+| Right column controls | 104 | vs 8 in the list, 8 in the editor |
+| Group heights | 554 / 1,079 / 479 / 453 / 384 / 735 | No shared rhythm |
+| Editor column bottom | y = 772 | The centre column ENDS here |
+| Right column bottom | y = 3,810 | 3,038 px of void between them |
+| Page scroll height | 3,834 px | One document, not three panes |
+| `aside` overflow-y | `visible` | The column cannot scroll alone |
+| Header height | 69 px | |
+| Header border-bottom | `0px none` | Not chrome — a floating title |
+| Header padding | 8 px | vs the columns' 24 px — misaligned |
+| Header position / background | `static` / `transparent` | |
+| Buttons rendering in Arial | 4 | The `\u2026` menu buttons do not inherit the body font |
+| `@font-face` in the studio | 0 | Montserrat + Fira Code resolve only by being installed locally |
+| `document.fonts` faces | 0 | No webfont is loaded; `system-ui` is the real fallback |
+
+Freeform rows, measured at 1280 px:
+
+| Measure | Value |
+|---|---|
+| `.fx-field-list__row` width | 500 px |
+| Row 1 children | Label (250) · Type (172) · then Section/Required/tools WRAPPED |
+| Row 2 children | Label--grow (320) · Type (172) · Section (250) · Required (86) · tools (88) |
+| Field start x | 330 on some rows, different on others |
+| `sw` vs `cw` on `.fx-field` | 276 vs 250, 346 vs 320 — content exceeds the box |
+
+### 8.1 The preview becomes the centre
+
+**The operator's question is "what does this form look like?"** and the
+answer should be the thing they are looking at. The editor is the
+transient thing; the preview is the permanent focal point.
+
+So the centre column becomes a **two-up working surface**: the editor on
+the left of the centre column, the live preview beside it. Both are
+always visible, both are always live, and neither is 3,000 px below the
+other.
+
+- The centre column is a nested grid: `editor | preview`, side by side.
+- The preview moves out of the right column and into the centre.
+- The preview stops being collapsible — it is the focal point now, and a
+  focal point that can be hidden is not one. (The Hide/Show toggle goes
+  with it.)
+
+### 8.2 The right column becomes a sectioned inspector
+
+Five groups, one visible at a time, chosen by a tab strip:
+
+    Design | Layout | Publish | Service | Templates
+
+- **Design** = the Theme group (the catalogue and the user's templates).
+- **Layout** = the page template and the starting point.
+- **Publish** = the publish panel.
+- **Service** = the two operator tokens.
+- **Templates** = the template manager.
+
+The inspector is a `tablist`/`tabpanel` pair, keyboard-navigable, with
+`aria-controls` pointing at the visible panel — the same pattern Phase 5
+used for the two authoring modes, so the studio has one idiom for
+"choose one of several, show one".
+
+**Why tabs and not an accordion.** An accordion still stacks: all five
+groups would still be in one 3,700-px column, and the eye would still
+have to find the one it wants. Tabs make the column's height a function
+of the largest single group (the theme catalogue, ~1,079 px), not of the
+sum.
+
+**The theme catalogue is still the tallest group.** That is why Phase 4's
+search and collapsed families matter — with the catalogue inside a tab,
+its 1,079 px is the column's height, and the search is what makes that
+navigable.
+
+### 8.3 Three panes that actually behave like panes
+
+The columns get their own scroll. The shell becomes a fixed-height flex
+row; each column scrolls inside itself.
+
+- `align-items: start` goes away — the columns stretch to the shell's
+  height and scroll internally.
+- The form list is already `position: sticky`; that becomes moot once
+  the column scrolls itself.
+- This removes the 3,038-px void: scrolling the editor never leaves a
+  grey band down the middle.
+
+### 8.4 The header becomes chrome
+
+- A bottom rule, so the title is separated from the work.
+- The same 16 px horizontal rhythm as the columns, so the h1's left edge
+  and the columns' left edges align.
+- The title keeps the form's name; the subtitle keeps the counts.
+
+### 8.5 One type stack, and no Arial buttons
+
+The studio's `Montserrat` / `Fira Code` declarations resolve only because
+they are installed on the author's machine. On any other machine they
+fall back to `system-ui` silently. The published end-user surface already
+uses a system stack.
+
+- The studio collapses onto the same system stack the published surface
+  uses: `system-ui, -apple-system, 'Segoe UI', Roboto, …`.
+- The heading weight carries the hierarchy instead of a second typeface.
+- `.fx-button` gets `font-family: inherit` — which is why the four `\u2026`
+  buttons are in Arial today. `font-family: inherit` on the button is a
+  one-line fix for a visible defect.
+- The mono stack becomes `ui-monospace, 'SF Mono', Menlo, Consolas,
+  monospace` — the same fallback chain the published surface uses.
+
+### 8.6 The Freeform rows get a grid
+
+Every field row is a **named-column grid**, not a wrapping flex row:
+
+    Label | Type | Section | Required | tools
+
+- The cells sit on the same vertical lines on every row at every width.
+  A row that runs out of width stacks; a row that fits does not.
+- The tools cell is its own column, so the up/down/delete buttons are
+  vertically aligned with the row's controls rather than with whatever
+  happened to wrap.
+- Below ~900 px the row becomes a stacked form (label above value), the
+  standard narrow-viewport behaviour.
+- `minmax(0, …)` on the flexible columns so a long label cannot force
+  the row wider than its container — this is what the 276-vs-250
+  overflow is.
+
+### 8.7 What this phase does NOT do
+
+- **No new features.** Everything here is arrangement.
+- **No change to the form.io schema.** The `value` on the type dropdown
+  stays form.io's key.
+- **No change to the published surface.** The end-user renderer is not
+  touched by any of this.
+- **No change to the security model.** The service token still lives in
+  React state and travels as a header.
+
+---
+
 ## The order, and why
 
 | Phase | Fixes | Why here |
@@ -475,9 +623,11 @@ than presenting an empty textarea.
 | 5 | Editor clarity | The "you are here" and the human labels |
 | 6 | Operator settings | Separates the operator's concerns from the author's |
 | 7 | Polish | Confirmations, keyboard, the favicon, first-run |
+| 8 | The page itself | The information architecture is right; the page is not yet professional |
 
 **Phases 1–2 are defects. Phases 3–5 are the interface. Phases 6–7 are
-refinement.**
+refinement. Phase 8 is the page itself — the last phase is the one that
+makes it look like a product.**
 
 Phase 2 sits second deliberately: once the data loss is fixed, the next
 question a person asks is "did my save work?", and the studio cannot answer
@@ -619,3 +769,55 @@ store, a way to reset it, and a path where a user has switched away
 confidently and still lost work. If it turns out to be irritating in use, the
 dialog is the right place to add the escape hatch — not before there is
 evidence.
+
+
+### 8.9 What shipped — `157d072`
+
+Every item above is done, and each was measured before and after.
+
+| | Before | After |
+|---|---|---|
+| Page height | 4,600+ px | **1,083 px** |
+| The void below the editor | **3,038 px** | none |
+| The live preview's position | **y = 5,701**, last thing in a column of 104 controls | **y = 185**, beside the editor in the centre |
+| The right column | 6 groups stacked, 3,717 px, no shared rhythm | **5 tabs, one section at a time** |
+| The freeform row | wrapping flex; the tool buttons aligned with the **checkbox** | a **grid**; one baseline per row; columns aligned at every width |
+| The type dropdown | `'Text fi...'`, `'Numb...'`, `'Email ...'` | full text, measured against the longest option |
+| The `⋯` buttons | **Arial** — the UA default | one stack, inherited |
+| The heading font | Montserrat, with no `@font-face` in the repo | `--fx-font`, used by the studio and the published surface alike |
+
+**Two things the plan did not anticipate.**
+
+1. **The studio's own chrome was outside the border-box rule.** The rule
+   is scoped to `.fx-form` — the published form's root. The studio's
+   inputs are not inside a `.fx-form`, so every studio input's padding
+   and border sat **outside** its declared width. That was the actual
+   cause of the freeform row overflowing its container by 26 px at
+   every width — not the flex layout. The rule now covers `.fx-studio`
+   as well.
+
+2. **A `<select>` reports its own width as `scrollWidth`.** The
+   standard overflow check therefore never fires for it: the text is
+   simply cut off, with no overflow to detect. The gate measures the
+   **longest option's text** against the select's usable width, using a
+   canvas at the select's own font. `max-content` was also not enough
+   on its own — it measures the text, not the text plus the select's
+   padding, border and arrow.
+
+**The gate.** `scripts/studio-page-layout.py` — **32 checks**, and the
+11th in the aggregate.
+
+| Mutation | Checks that went red |
+|---|---|
+| M1 — the freeform row reverted to `flex-wrap` | **6** |
+| M2 — the preview moved back into the right column | **7** |
+
+M2 reds include `there is a live preview` and `the page has no void
+below the editor` — the two checks that name the complaint that started
+this phase.
+
+**Verification.** 722 passed / 1 skipped / 46 files · typecheck 0 ·
+a11y 10/10 on five surfaces, no skips · aggregate gate 11/11 under
+`cmd.exe` · page-layout gate 32/32.
+
+**No new database**, so no schema change and no backup.
