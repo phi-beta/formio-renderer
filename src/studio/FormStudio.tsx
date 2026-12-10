@@ -351,6 +351,29 @@ export function FormStudio({
 
   return (
     <div className={`fx-studio${className ? ` ${className}` : ''}`}>
+      {/*
+        THE SKIP LINKS.
+
+        The tab order used to be: four form names, four delete
+        buttons, three tabs, and then - at stop seventeen - the right
+        column. The preview, the publish panel and the template
+        manager were all past the first dozen stops, so a person
+        working from the keyboard could not reach them without
+        tabbing through the whole form list every time.
+
+        Two links fix that, and they are the first thing in the tab
+        order: one to the editor, one to the preview. A skip link is
+        visible only when it is focused, so it costs a sighted person
+        nothing and gives a keyboard user a way past the list.
+      */}
+      <nav className="fx-skip-links" aria-label="Skip to">
+        <a className="fx-skip-link" href="#fx-studio-editor">
+          Skip to the editor
+        </a>
+        <a className="fx-skip-link" href="#fx-studio-preview">
+          Skip to the preview
+        </a>
+      </nav>
       <header className="fx-studio__header">
         {/*
           THE STUDIO'S TITLE IS THE FORM'S NAME, WHEN THERE IS ONE.
@@ -407,7 +430,7 @@ export function FormStudio({
           />
         </nav>
 
-        <main className="fx-studio__main">
+        <main className="fx-studio__main" id="fx-studio-editor">
           {/*
             THE TWO EDITORS, AND THE GENERATOR, ARE NOT PEERS.
 

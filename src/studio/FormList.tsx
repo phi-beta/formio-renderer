@@ -24,6 +24,8 @@ export interface FormListProps {
 /** The list of forms. */
 export function FormList({ forms, selectedId, onSelect, onDelete }: FormListProps): ReactNode {
   const [pendingDelete, setPendingDelete] = useState<string | undefined>(undefined);
+  // Which form's action menu is open, if any.
+  const [menuOpen, setMenuOpen] = useState<string | undefined>(undefined);
 
   if (forms.length === 0) {
     return <p className="fx-studio__empty">No forms yet.</p>;
@@ -57,8 +59,27 @@ export function FormList({ forms, selectedId, onSelect, onDelete }: FormListProp
               ) : null}
             </button>
 
+            {/*
+              THE DELETE BUTTON IS BEHIND A MENU.
+
+              It used to sit next to every name, so the tab order was
+              name -> delete -> name -> delete, and every delete was
+              one accidental Enter away from every form - and the
+              delete is a HARD delete of the form definition, not a
+              tombstone.
+
+              Now the only thing in the tab order is the NAME. The
+              destructive action lives behind a "..." button that
+              opens a menu, and the menu itself asks before it acts.
+
+              Two steps, because one is not enough. The menu keeps the
+              delete out of the way; the confirmation keeps it from
+              being a single click when you have opened the menu by
+              accident.
+            */}
             {isPendingDelete ? (
-              <span className="fx-form-list__confirm">
+              <span className="fx-form-list__confirm" role="group" aria-label={`Delete ${form.name}?`}>
+                <span className="fx-form-list__confirm-text">Delete this form?</span>
                 <button
                   type="button"
                   className="fx-button fx-button--danger fx-button--small"
@@ -77,14 +98,38 @@ export function FormList({ forms, selectedId, onSelect, onDelete }: FormListProp
                   Cancel
                 </button>
               </span>
+            ) : menuOpen === form.id ? (
+              <span className="fx-form-list__menu" role="menu" aria-label={`${form.name} actions`}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="fx-form-list__menu-item fx-form-list__menu-item--danger"
+                  onClick={() => {
+                    setMenuOpen(undefined);
+                    setPendingDelete(form.id);
+                  }}
+                >
+                  Delete form
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="fx-button fx-button--secondary fx-button--small"
+                  onClick={() => setMenuOpen(undefined)}
+                >
+                  Cancel
+                </button>
+              </span>
             ) : (
               <button
                 type="button"
                 className="fx-form-list__delete"
-                aria-label={`Delete ${form.name}`}
-                onClick={() => setPendingDelete(form.id)}
+                aria-label={`Actions for ${form.name}`}
+                aria-haspopup="menu"
+                aria-expanded={false}
+                onClick={() => setMenuOpen(form.id)}
               >
-                ×
+                …
               </button>
             )}
           </li>

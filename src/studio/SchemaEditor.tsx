@@ -130,6 +130,30 @@ export function SchemaEditor({
         </label>
       </div>
 
+      {/*
+        THE FIRST-RUN STATE.
+
+        With no form selected, the editor was an empty textarea with a
+        placeholder. It says nothing about what the studio is or what
+        to do next, so a person arriving for the first time is looking
+        at a blank box and a schema they have to already know.
+
+        This says what to do, and it says the escape hatch is real: the
+        PASTE path is the way in, and the structured editor is for
+        when the schema is one the paste path cannot express.
+      */}
+      {!form ? (
+        <div className="fx-first-run">
+          <h3 className="fx-first-run__title">Start a form</h3>
+          <p className="fx-first-run__body">
+            Paste a Form.io schema below, or pick one of the sample forms on the
+            left to see what a finished form looks like. The paste path is the
+            escape hatch: anything the structured editor cannot express, you
+            can still paste.
+          </p>
+        </div>
+      ) : null}
+
       <label className="fx-field">
         <span className="fx-label">Form.io JSON</span>
         <textarea

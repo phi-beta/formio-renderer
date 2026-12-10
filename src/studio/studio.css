@@ -778,6 +778,110 @@
   gap: 0.85rem;
 }
 
+/*
+  THE SKIP LINKS.
+
+  They are the first thing in the tab order, so a keyboard user can
+  jump past the form list to the editor or the preview. They are
+  visible only when focused, so they cost a sighted person nothing.
+
+  The house pattern for this is the "visually hidden until focused"
+  rule: the link is positioned off-screen, and :focus brings it
+  back. A skip link that is always visible is a banner, not a skip
+  link.
+*/
+.fx-skip-links {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 100;
+}
+
+.fx-skip-link {
+  position: absolute;
+  top: -100px;
+  left: 0.5rem;
+  padding: 0.5rem 0.9rem;
+  background: var(--fx-surface);
+  color: var(--fx-text);
+  border: 2px solid var(--fx-accent);
+  border-radius: 4px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.fx-skip-link:focus {
+  top: 0.5rem;
+}
+
+/*
+  THE FORM LIST'S ACTION MENU.
+
+  The delete used to sit next to every name, so the tab order was
+  name -> delete -> name -> delete and every hard delete was one
+  accidental Enter away. Now the only stop is the name, and the
+  destructive action lives behind a menu.
+*/
+.fx-form-list__menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.fx-form-list__menu-item {
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fx-text-secondary);
+  cursor: pointer;
+}
+
+.fx-form-list__menu-item--danger {
+  color: var(--fx-danger);
+  border-color: var(--fx-danger);
+}
+
+.fx-form-list__menu-item:focus-visible {
+  outline: 2px solid var(--fx-accent);
+  outline-offset: 1px;
+}
+
+.fx-form-list__confirm-text {
+  font-size: 0.78rem;
+  color: var(--fx-text-secondary);
+}
+
+/*
+  THE FIRST-RUN STATE.
+
+  With nothing selected, the editor is an empty box. This says what
+  to do in it.
+*/
+.fx-first-run {
+  padding: 0.9rem 1.1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--fx-border);
+  border-radius: 6px;
+  background: var(--fx-surface-subtle);
+}
+
+.fx-first-run__title {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.fx-first-run__body {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--fx-text-secondary);
+}
+
 /* The authoring area. */
 
 .fx-tab-button {

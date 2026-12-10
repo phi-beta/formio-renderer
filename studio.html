@@ -3,6 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      THE FAVICON.
+
+      /favicon.ico 404s on every load. The browser asks for it
+      whatever the page says, and a 404 shows up in the console on
+      the FIRST load only - the browser caches the 404 for the
+      session, so a second load is clean and a resource-timing scan
+      never lists it at all.
+
+      An empty data URI tells the browser there IS no icon, so it
+      stops asking. That is what the published documents already do
+      (`<link rel="icon" href="data:," />`), and the studio should
+      match them.
+    -->
+    <link rel="icon" href="data:," />
     <title>formio-renderer — studio</title>
   </head>
   <body>
