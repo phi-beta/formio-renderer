@@ -1,6 +1,8 @@
 # The studio as an interface — a usability plan
 
-**Status:** not started. The assessment is done; nothing is built.
+**Status:** all seven phases shipped, each with a test that fails before the
+change and passes after it, each mutation-proven by reverting the change and
+showing the test go red. Every phase is committed and pushed on its own.
 **Date:** 2026-12-09
 **Repo:** `E:\GitHub\formio-renderer`
 **Assessment:** [`docs/studio-ui-assessment.md`](../../docs/studio-ui-assessment.md)
@@ -41,7 +43,7 @@ else is about hierarchy, feedback, and one missing guard.
 | 4 | The theme catalogue becomes findable | **done** | `466d53d` |
 | 5 | The editor says what it is | **done** | `96a0363` |
 | 6 | The operator settings move out of the content column | **done** | `d4a8ecd` |
-| 7 | Polish | **not started** | — |
+| 7 | Polish | **done** | `f3d1858` |
 
 ---
 

@@ -353,19 +353,53 @@ import it, so a published form carries none of it.
 
 ### 13. LOW — The left column's form list carries a delete button next to every name
 
-Tab order is: *form name* → *delete* → *form name* → *delete*. Every delete
-button is one accidental Enter away from every form, with no confirmation
+**FIXED in `f3d1858`.**
+
+Tab order was: *form name* → *delete* → *form name* → *delete*. Every delete
+button was one accidental Enter away from every form, with no confirmation
 dialog visible in the tab order. The delete is a hard delete of the form
 definition.
 
+**The after-state.** The delete lives behind a **"…" actions menu** next to
+each name, and the menu's "Delete form" item opens a confirmation that says
+**"Delete this form?"**. Two steps, because one is not enough: the menu keeps
+the delete out of the tab order, and the confirmation keeps it from being a
+single click when you opened the menu by accident.
+
+The form list's only tab stop is now the NAME. Measured on the live page
+after the change:
+
+```
+1. Skip to the editor
+2. Skip to the preview
+3. Race Registration
+4. Actions for Race Registration
+5. Equipment Survey
+6. Actions for Equipment Survey
+```
+
 ### 14. LOW — The keyboard skips the whole right column
 
-The first 12 tab stops are: 4 form names, 4 delete buttons, 3 tabs, then a
-theme radio. The preview, the publish panel and the template manager are not
-reachable in the first 12 stops — unsurprising, since the column is 6,000 px
-tall, but it means keyboard users cannot perceive the right column at all.
+**FIXED in `f3d1858`.**
+
+The first 12 tab stops used to be: 4 form names, 4 delete buttons, 3 tabs,
+then a theme radio. The preview, the publish panel and the template manager
+were not reachable in the first 12 stops — unsurprising, since the column is
+6,000 px tall, but it meant keyboard users could not perceive the right
+column at all.
+
+**The after-state.** Two **skip links** — "Skip to the editor" and "Skip to
+the preview" — are the first two tab stops. They are visible only when
+focused, so they cost a sighted person nothing, and both point at targets
+that exist (`#fx-studio-editor`, `#fx-studio-preview`).
+
+The other half of the fix was Phase 3's: the preview is now the FIRST group
+in the right column, so "preview first, then theme, then layout, then
+publish" is the column's order and not just a plan for it.
 
 ### 15. LOW — A 404 on every load, and it is the favicon
+
+**FIXED in `f3d1858`.**
 
 **Confirmed, and it is exactly what it looks like.** The browser requests
 `/favicon.ico` automatically; the project has no favicon file, so the dev
@@ -382,207 +416,20 @@ Two notes on how this was established, because the first reading was wrong:
   does not report it either, because the request is issued by the browser's
   chrome, not by the page.
 
-Cosmetic, but it should be fixed: a console that is clean on load is worth
-more than it sounds, and a permanent 404 is the kind of thing that hides a real
-one later.
+**The after-state.** The studio declares `<link rel="icon" href="data:," />`,
+which tells the browser there IS no icon so it stops asking — the same thing
+the published documents already do. The measure is **not** "does
+/favicon.ico return 200": the browser asks for that URL whatever the page
+says, and it 404s on any server without the file. The measure is that the
+browser makes **no favicon request** and logs **no 404**, and the console is
+clean on load.
 
----
+**A note on measuring it, because three instruments each miss it.** A request
+listener does not see the request (the browser makes it itself, outside the
+page's request stream); a response listener does not see it either; and the
+resource-timing scan does not list it. The **console** is the only instrument
+that shows it — and it has to be measured in a **separate browser**, because
+the 404 is cached by the HTTP cache, which is shared across contexts in the
+same process. A second page in the same browser never asks, so a check
+measured that way passes against the defect it was written for.
 
-## What is genuinely good, and must not be lost
-
-- **The heading-order discipline.** The `h3`/`h4` levels are deliberate and
-  documented in the source, and the a11y gate enforces them.
-- **The theme catalogue.** 51 hand-tuned themes, 8 families, a swatch, a
-  radio, a visible selected state (blue border + ring), and the **registry
-  overrides the catalogue** — so a user's own theme wins. The active theme is
-  correctly marked *and* reflected in the preview.
-- **The separation.** The studio is a distinct surface from the renderer; a
-  published form carries no authoring chrome. That is a deliberate, correct
-  architectural boundary.
-- **The paste path stays.** It is the escape hatch for anything the structured
-  editor cannot express.
-- **The empty-state care.** An empty editor reports no issues — a considered
-  detail that most tools get wrong.
-- **The live preview is inline React**, not an iframe, so it is the real
-  component.
-- **The seeded forms.** Four realistic samples, imported from the real JSON
-  files rather than copied.
-
----
-
-## The plan
-
-Seven phases. Each is independently shippable, each carries its own
-verification, and the order is chosen so that **the data-loss fixes land
-before anything that makes the studio more inviting to use** — inviting people
-into an interface that loses their work is worse than the current state.
-
-The design principle throughout: **the studio must tell you where you are,
-what state you are in, and what you can do next, without scrolling.**
-
-### Phase 1 — Do not lose the user's work *(the two data-loss bugs)*
-
-The most important phase. Nothing else matters until this is done.
-
-1. **Guard the switch.** When the form is dirty and the user selects another
-   form (or another tab), do not discard — ask. A small confirm dialog:
-   *"You have unsaved changes to Race Registration. Discard them?"* with
-   Discard / Keep editing. On discard, proceed; on keep, return to the editor.
-   The check belongs in `FormStudio`, not in each editor, so it covers every
-   path out of the editor.
-2. **Stop the remount from discarding.** `key={selected?.id}` exists to reset
-   the editor's local state when the selection changes. Keep the remount —
-   it is correct — but make the guard fire *before* the selection changes, so
-   the state is never discarded without a decision.
-3. **Prove it.** A Playwright smoke: edit → click another form → the dialog
-   appears → Discard → the other form loads → click back → the original is
-   intact. And: edit → switch tabs → the dialog appears.
-
-### Phase 2 — Put the save state where the work happens
-
-4. **Move the dirty banner into the editor column**, directly above the Save
-   button — inside the panel being edited, so it is adjacent to the thing it
-   describes. It is currently a sibling of the grid; it must become a child of
-   the editor's header.
-5. **Give the save an outcome.** Three states, all visible:
-   - *unsaved* — the banner next to the button, plus the Save button in a
-     "primary" state;
-   - *saving* — the button disabled with a progress label;
-   - *saved* — a brief confirmation ("Saved") in the same place, and a
-     persistent "Last saved HH:MM" beside the form's name.
-6. **Announce it.** The save outcome goes into an `aria-live="polite"` region,
-   so a screen-reader user hears "Saved". This is a two-line change and it is
-   the difference between "the tool is silent" and "the tool is responsive".
-7. **Prove it.** A smoke that asserts the banner is within the editor column's
-   bounding box (not the document's) and that a save announcement reaches the
-   live region.
-
-### Phase 3 — Give the right column a shape
-
-The column's problem is not its contents; it is that five unrelated things are
-stacked in it with no hierarchy.
-
-8. **Regroup into three titled groups**, each a `<section>` with a proper
-   heading level:
-   - **Theme** (the catalogue) — with the search and collapse from Phase 4;
-   - **Layout** (the page template and its preview);
-   - **Publish** (the publish panel) — with the tokens moved to Phase 6.
-   The preview becomes its own group, **"Preview"**, and moves to the **top**
-   of the column. The thing that shows you what you are making should be the
-   first thing you see, not the last thing you scroll to.
-9. **Correct the heading levels.** "Publish" is a peer of "Page template",
-   not a child. "Preview" is a peer of both. The form's name becomes an `h2`
-   under the studio's `h1` — or better, the studio's `h1` becomes the form's
-   name when a form is selected.
-10. **Prove it.** Extend `tests/heading-outline.test.ts` to assert the right
-    column's outline shape, and a browser smoke asserting the preview is
-    above the fold.
-
-### Phase 4 — Make the theme catalogue findable
-
-11. **Add a search box** above the catalogue, filtering on theme name and
-    family. This is the highest-leverage change in the whole plan: it collapses
-    3,190 px to a handful of results for anyone who knows the name.
-12. **Collapse the families by default**, with the currently-used family open.
-    A family is a heading and a grid; make it a disclosure.
-13. **Show the count of matches**, not the count of themes — *"3 themes"* when
-    filtered, *"51 themes"* when not. The count line already exists; it should
-    reflect the filter.
-14. **Keep the current behaviour exactly**: the search filters what is
-    *shown*, never what is *available*. Every theme stays selectable.
-
-### Phase 5 — Make the editor say what it is
-
-15. **Show which form you are editing**, in the editor's own header, with the
-    form's name as the section heading. This is the "you are here" signal that
-    is currently missing entirely.
-16. **Label the tabs by what they do**, not by their mechanism: *"Paste JSON"* →
-    *"Paste JSON"* is fine, but *"Freeform"* → *"Build"* and *"Generate with
-    AI"* → *"Generate"* would tell a person more. More importantly, **separate
-    the two editors from the generator visually** — the generator is not a peer
-    editing mode, it is a starting point.
-17. **Humanise the type dropdown** while keeping form.io's keys as the values:
-    `textfield` → "Text field", `selectboxes` → "Radio buttons", `datetime` →
-    "Date and time", `phoneNumber` → "Phone number", `hidden` → "Hidden". The
-    underlying key is unchanged; the label is for people. The dropdown should
-    also show a one-line description of each type — a person picking "survey"
-    today has no idea what it does.
-18. **Empty-state copy.** The Generate tab's developer-facing message
-    (*"Pass a generate function to the studio…"*) should be replaced with
-    user-facing prose explaining that generation needs a configured model, and
-    the studio should show a calm empty state rather than a technical one.
-
-### Phase 6 — Move the operator settings out of the content column
-
-19. **The tokens are the operator's settings, not the form's.** Move them out
-    of the publish panel into a small **"Service"** group — or, better, a
-    settings disclosure at the top of the right column, collapsed by default.
-    A person authoring a form should not have to read three paragraphs about
-    the difference between a service token and a form token.
-20. **Keep the publish panel about publishing.** The slug, the action URL, the
-    publish button, and the resulting link. That is what it is for.
-21. **Do not lose the security model.** The two tokens remain distinct, the
-    service token remains session-only, and the form token still travels in
-    the published document's action URL. This phase moves *where the fields
-    are*, not what they do.
-
-### Phase 7 — Polish
-
-22. **Confirm destructive actions.** The form list's delete button: add a
-    confirmation, and separate it visually from the name (or move it behind a
-    small "⋯" menu) so it is not one accidental Enter away.
-23. **Make the right column reachable by keyboard** in a sensible order — the
-    preview first, then theme, then layout, then publish. A `tabindex` ordering
-    or a skip link to the preview.
-24. **Find the 404** and remove it. A console that is clean on load is worth
-    more than it sounds.
-25. **A first-run state.** On arrival with no form selected, the studio should
-    say what it is and offer the next step (*"Paste a form.io schema, or start
-    from a sample"*) rather than presenting an empty textarea.
-
----
-
-## What I would NOT do
-
-- **Not a WYSIWYG canvas.** The structured editor is the right call for
-  form.io compatibility; a canvas would be a different, much larger product.
-- **Not a wizard.** One screen with clear hierarchy beats five steps.
-- **Not a redesign.** The studio's structure is sound; the problems are
-  hierarchy, feedback and one missing guard. A redesign would throw away
-  working parts.
-- **Not multi-tenancy.** Deferred by decision, and nothing here needs it.
-
----
-
-## The order, and why
-
-| Phase | Fixes | Why here |
-|---|---|---|
-| 1 | Data loss | Nothing else matters until this is done |
-| 2 | Save feedback | Makes the studio trustworthy — the precondition for asking anyone to use it more |
-| 3 | Right column shape | Now that feedback exists, fix the hierarchy |
-| 4 | Catalogue search | Collapses the height that Phase 3 reorganised |
-| 5 | Editor clarity | The "you are here" and the human labels |
-| 6 | Operator settings | Separates the operator's concerns from the author's |
-| 7 | Polish | Confirmations, keyboard, the 404, first-run |
-
-Phases 1–2 are **defects**. Phases 3–5 are **the interface**. Phases 6–7 are
-**refinement**.
-
----
-
-## Verification
-
-Each phase ships with a test that fails before it and passes after:
-
-| Phase | The test |
-|---|---|
-| 1 | Edit → switch → a dialog appears → Discard → the edit is gone, deliberately |
-| 2 | The banner is inside the editor's box; a save reaches the live region |
-| 3 | The heading outline of the right column has the intended shape; the preview is above the fold |
-| 4 | Filtering shows N matches; every theme is still selectable when unfiltered |
-| 5 | The dropdown's labels are human; the values are still form.io's keys |
-| 6 | The service token is still session-only and never reaches the published form |
-| 7 | Delete asks first; the console is clean on load |
-
-Every one of them is **mutation-proven** — reverted, and shown to go red.
