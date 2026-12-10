@@ -247,6 +247,39 @@ with sync_playwright() as pw:
         check(after != before, "the page advances after the checkboxes are ticked",
               "%r -> %r" % (before, after))
 
+    # 10. The COMMITTED sample artefact is current.
+    #
+    # A generated file in the repository drifts: change the schema, or
+    # the exporter, and the file on disk keeps the old content. Nobody
+    # notices, because the file still opens and still looks right. The
+    # check is to regenerate it and compare.
+    committed = pathlib.Path(r"E:/github/formio-renderer/examples/citizenone-standalone.html")
+    if committed.exists():
+        import subprocess
+
+        rebuilt = DOWNLOAD_DIR / "rebuilt-standalone.html"
+        rebuilt.parent.mkdir(parents=True, exist_ok=True)
+        proc = subprocess.run(
+            [
+                "node",
+                "scripts/export-standalone.mjs",
+                "examples/citizenone-onboarding-wizard.form.json",
+                str(rebuilt),
+            ],
+            cwd=r"E:/github/formio-renderer",
+            capture_output=True,
+            text=True,
+        )
+        same = (
+            proc.returncode == 0
+            and rebuilt.exists()
+            and rebuilt.read_bytes() == committed.read_bytes()
+        )
+        check(same, "the committed stand-alone sample is current",
+              "regenerated %s" % ("identically" if same else "DIFFERENTLY"))
+    else:
+        check(False, "the committed stand-alone sample exists", "not found")
+
     browser.close()
 
 failed = [name for ok, name, _ in checks if not ok]
