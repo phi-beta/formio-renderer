@@ -131,6 +131,18 @@ def _click(page, selector):
         page.wait_for_timeout(500)
         return True
 
+    if selector.startswith("__section__:"):
+        # Phase 8. The right column's sections are behind a tab strip,
+        # so a surface that lives in one of them has to be opened
+        # before the scan reaches it.
+        label = selector.split(":", 1)[1]
+        tab = page.locator(f'aside [role="tab"]:has-text("{label}")').first
+        if tab.count() == 0:
+            return False
+        tab.click()
+        page.wait_for_timeout(400)
+        return True
+
     if selector == "__select_other_form__":
         page.evaluate(
             """() => {
@@ -163,12 +175,18 @@ SURFACES = [
     {
         "name": "the studio's catalogue picker",
         "path": "/studio.html",
-        "prepare": [("aside button:has-text('New template')", "the new-template dialog")],
+        "prepare": [
+            ("__section__:Templates", "the templates section"),
+            ("aside button:has-text('New template')", "the new-template dialog"),
+        ],
     },
     {
         "name": "the studio's freeform editor",
         "path": "/studio.html",
-        "prepare": [("aside button:has-text('Write my own')", "the freeform editor")],
+        "prepare": [
+            ("__section__:Layout", "the layout section"),
+            ("aside button:has-text('Write my own')", "the freeform editor"),
+        ],
     },
     {
         # The discard guard's dialog. It is a NEW modal surface, and a

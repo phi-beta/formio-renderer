@@ -38,7 +38,9 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { FormStudio } from '../src/studio/FormStudio.js';
 import { createMemoryStore } from '../src/core/registry/store.js';
@@ -84,12 +86,40 @@ async function renderStudio() {
   fireEvent.click(open);
 }
 
-/** The aside's groups, in the order they appear. */
+/**
+ * The aside's groups, in the order they appear.
+ *
+ * Phase 8 changed the column: the groups are now h3 under a tab
+ * strip, and only the SELECTED section is rendered. So this reads the
+ * group's TITLE from the source rather than from the DOM - the DOM
+ * only holds the section that is currently on screen.
+ */
 function groupTitles(): string[] {
-  const aside = screen.getByRole('complementary', { name: 'Form presentation' });
-  return within(aside)
-    .queryAllByRole('heading', { level: 2 })
-    .map((heading) => heading.textContent?.trim() ?? '');
+  const source = readFileSync(join(process.cwd(), 'src', 'studio', 'FormStudio.tsx'), 'utf8');
+  const stripped = source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+  return [...stripped.matchAll(/<StudioGroup\s+title="([^"]+)"/g)].map((m) => m[1]!);
+}
+
+/**
+ * Choose a section of the inspector.
+ *
+ * The column shows one section at a time, so a test that wants the
+ * Service group has to go to it first - the same way a person does.
+ */
+async function openSection(label: string): Promise<void> {
+  const tab = screen.getByRole('tab', { name: label });
+  fireEvent.click(tab);
+  await waitFor(() => {
+    expect(tab.getAttribute('aria-selected')).toBe('true');
+  });
+}
+
+/** The service group's own section, once its tab is chosen. */
+function serviceGroup(): HTMLElement {
+  const heading = screen.getByRole('heading', { name: 'Service' });
+  return heading.closest('section') as HTMLElement;
 }
 
 /** The published document, produced the way the publish panel produces it. */
@@ -121,18 +151,20 @@ describe('the operator settings are not in the content column', () => {
     const groups = groupTitles();
     expect(groups).toContain('Service');
 
-    // The Service group holds BOTH tokens.
-    const service = screen.getByRole('heading', { level: 2, name: 'Service' });
-    const group = service.closest('section');
+    // The Service group holds BOTH tokens. It is on its own TAB
+    // (Phase 8) because it is the one thing a person uses least.
+    await openSection('Service');
+    const group = serviceGroup();
     expect(group).not.toBeNull();
-    expect(within(group as HTMLElement).getByLabelText('Form token (optional)')).toBeTruthy();
-    expect(within(group as HTMLElement).getByLabelText('Service token (optional)')).toBeTruthy();
+    expect(within(group).getByLabelText('Form token (optional)')).toBeTruthy();
+    expect(within(group).getByLabelText('Service token (optional)')).toBeTruthy();
   });
 
   it('the publish group no longer holds a token field', async () => {
     await renderStudio();
 
-    const publish = screen.getByRole('heading', { level: 2, name: 'Publish' });
+    await openSection('Publish');
+    const publish = screen.getByRole('heading', { name: 'Publish' });
     const group = publish.closest('section');
     expect(group).not.toBeNull();
 
@@ -160,8 +192,8 @@ describe('the operator settings are not in the content column', () => {
   it('the two tokens remain DISTINCT fields', async () => {
     await renderStudio();
 
-    const service = screen.getByRole('heading', { level: 2, name: 'Service' });
-    const group = service.closest('section') as HTMLElement;
+    await openSection('Service');
+    const group = serviceGroup();
 
     const formToken = within(group).getByLabelText('Form token (optional)') as HTMLInputElement;
     const serviceToken = within(group).getByLabelText('Service token (optional)') as HTMLInputElement;
@@ -203,8 +235,8 @@ describe('the operator settings are not in the content column', () => {
   it('the service token is never written to storage', async () => {
     await renderStudio();
 
-    const service = screen.getByRole('heading', { level: 2, name: 'Service' });
-    const group = service.closest('section') as HTMLElement;
+    await openSection('Service');
+    const group = serviceGroup();
     const serviceToken = within(group).getByLabelText('Service token (optional)') as HTMLInputElement;
 
     fireEvent.change(serviceToken, { target: { value: 'SERVICE-TOKEN' } });

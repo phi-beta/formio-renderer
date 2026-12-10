@@ -74,28 +74,47 @@ describe("the right column's groups", () => {
     expect(readSource('studio/StudioGroup.tsx')).toMatch(/export function StudioGroup/);
   });
 
-  it('groups the column into Preview, Theme, Layout, Publish, Service and Templates', () => {
+  it('groups the column into Theme, Layout, Publish, Service and Templates', () => {
     const stripped = stripComments(studio);
     const titles = [...stripped.matchAll(/<StudioGroup\s+title="([^"]+)"/g)].map((m) => m[1]!);
 
-    // Phase 6 adds "Service" - the operator's two tokens, which were
-    // buried in the publish panel. It sits after "Publish" because it
-    // is the group a person uses least: most forms are open, and
-    // most services are local with no token.
-    expect(titles).toEqual(['Preview', 'Theme', 'Layout', 'Publish', 'Service', 'Templates']);
+    // Phase 8 removes "Preview" from the column - the preview is now
+    // in the centre, beside the editor, where it is the focal point
+    // rather than the last thing in a stack of settings.
+    //
+    // The remaining five are the column's GROUPS, and they sit under
+    // five TABS. "Design" holds Theme, and the other four tabs hold
+    // one group each.
+    expect(titles).toEqual(['Theme', 'Layout', 'Publish', 'Service', 'Templates']);
   });
 
-  it('puts the preview FIRST, before the theme catalogue', () => {
-    // The preview is the thing that shows you what you are making. It
-    // was last, so seeing the effect of an edit meant scrolling past
-    // everything else.
+  it('puts the preview in the CENTRE, beside the editor', () => {
+    // Phase 8. The preview was last in the right column, so seeing
+    // the effect of an edit meant scrolling past 3,000 px of settings.
+    // It is now beside the work.
     const stripped = stripComments(studio);
-    const preview = stripped.indexOf('title="Preview"');
-    const theme = stripped.indexOf('title="Theme"');
 
-    expect(preview).toBeGreaterThan(-1);
-    expect(theme).toBeGreaterThan(-1);
-    expect(preview).toBeLessThan(theme);
+    // The preview is rendered inside the work surface, in the centre.
+    expect(stripped).toMatch(/fx-studio__work/);
+    expect(stripped).toMatch(/fx-studio__preview/);
+
+    // And the right column no longer carries a preview group.
+    expect(stripped).not.toMatch(/<StudioGroup\s+title="Preview"/);
+  });
+
+  it('splits the column into five TABS, not one stack', () => {
+    // Phase 8. The column was six groups in one stream - 104
+    // controls over 3,717 px - and reaching any one of them meant
+    // scrolling through all the others.
+    const stripped = stripComments(studio);
+
+    // The tab list, and the sections it chooses between.
+    expect(stripped).toMatch(/INSPECTOR_SECTIONS/);
+    expect(stripped).toMatch(/role="tablist"/);
+    expect(stripped).toMatch(/role="tabpanel"/);
+
+    // Exactly one section is shown at a time.
+    expect(stripped).toMatch(/hidden=\{inspectorSection !== section\.id\}/);
   });
 
   it('gives every group the same heading level', () => {
@@ -108,6 +127,19 @@ describe("the right column's groups", () => {
 
     expect(levels.length).toBeGreaterThan(0);
     expect(new Set(levels).size).toBe(1);
+  });
+
+  it('nests the groups under the tabs, not beside them', () => {
+    // Phase 8. The five groups sit under five tabs, so the outline
+    // says "Design" contains "Theme" rather than making every group
+    // a peer of the tab strip.
+    const stripped = stripComments(studio);
+    const levels = [...stripped.matchAll(/<StudioGroup\s+title="[^"]+"\s+level=\{?(\d)/g)].map(
+      (m) => Number(m[1]),
+    );
+
+    // h3, not h2 - the tab strip owns the h2.
+    expect(levels[0]).toBe(3);
   });
 });
 
@@ -149,9 +181,8 @@ describe('the outline no longer lies', () => {
   });
 
   it('the page template preview is not confused with the live preview', () => {
-    // The column's top group is "Preview" - the live preview of the
-    // form. The page template's own preview is a different thing, so
-    // it says which.
+    // The page template's own preview is a different thing from the
+    // live preview, so it says which.
     const pageTemplate = stripComments(readSource('studio/PageTemplateEditor.tsx'));
 
     expect(pageTemplate).toMatch(/<h3 className="fx-page-template__preview-title">Page preview</);

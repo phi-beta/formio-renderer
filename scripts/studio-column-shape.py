@@ -48,7 +48,11 @@ STUDIO_URL = "http://127.0.0.1:5196/studio.html"
 # "Service" arrived in Phase 6: the operator's two token fields left
 # the publish panel and became a group of their own. It sits after
 # "Publish" because it is the group a person uses least.
-EXPECTED_GROUPS = ["Preview", "Theme", "Layout", "Publish", "Service", "Templates"]
+# Phase 8: the preview moved to the centre column, beside the editor,
+# and the column's groups are now behind a tab strip. The column
+# holds five groups, and only one of them is on screen at a time.
+EXPECTED_GROUPS = ["Theme", "Layout", "Publish", "Service", "Templates"]
+EXPECTED_TABS = ["Design", "Layout", "Publish", "Service", "Templates"]
 
 
 def main() -> int:
@@ -88,17 +92,19 @@ def main() -> int:
             nav.click()
             page.wait_for_timeout(1200)
 
-        print("=== the column's groups ===")
-        groups = page.evaluate(
+        print("=== the column's sections ===")
+        # Phase 8: the column shows ONE section at a time, chosen from a
+        # tab strip. So the TABS are what say what the column can hold,
+        # and each tab is opened to check the group behind it.
+        tabs = page.evaluate(
             """() => {
               const aside = document.querySelector('aside.fx-studio__aside');
               if (!aside) return null;
-              return [...aside.querySelectorAll('section.fx-studio-group')].map((s) => {
-                const h = s.querySelector('h1,h2,h3,h4,h5,h6');
+              return [...aside.querySelectorAll('[role=\"tab\"]')].map((s) => {
                 const r = s.getBoundingClientRect();
                 return {
-                  title: h ? h.textContent.trim() : null,
-                  level: h ? h.tagName : null,
+                  label: s.textContent.trim(),
+                  selected: s.getAttribute('aria-selected') === 'true',
                   top: Math.round(r.top),
                   height: Math.round(r.height),
                 };
@@ -106,21 +112,60 @@ def main() -> int:
             }"""
         )
 
-        if groups is None:
-            check(False, "the right column has its groups")
+        if tabs is None:
+            check(False, "the right column has its sections")
             browser.close()
             print()
             print("RESULT: FAIL")
             return 1
 
-        titles = [g["title"] for g in groups]
+        labels = [tab["label"] for tab in tabs]
+        check(
+            labels == EXPECTED_TABS,
+            "the column is split into five tabs",
+            f"got {labels}",
+        )
+
+        check(
+            sum(1 for tab in tabs if tab["selected"]) == 1,
+            "exactly one section is selected",
+            f"selected {[t['label'] for t in tabs if t['selected']]}",
+        )
+
+        # Open each tab in turn and read the group behind it.
+        titles = []
+        levels = set()
+        for label in labels:
+            page.evaluate(
+                """(label) => {
+  const tab = Array.from(document.querySelectorAll('aside.fx-studio__aside [role=\"tab\"]'))
+    .find(t => t.textContent.trim() === label);
+  if (tab) tab.click();
+}""",
+                label,
+            )
+            page.wait_for_timeout(250)
+            group = page.evaluate(
+                """() => {
+  // Only the panel that is on screen. A hidden panel's groups are in
+  // the DOM but not on the page.
+  const panel = document.querySelector('aside.fx-studio__aside [role=\"tabpanel\"]:not([hidden])');
+  const section = panel ? panel.querySelector('section.fx-studio-group') : null;
+  if (!section) return null;
+  const h = section.querySelector('h1,h2,h3,h4,h5,h6');
+  return { title: h ? h.textContent.trim() : null, level: h ? h.tagName : null };
+}"""
+            )
+            if group and group["title"]:
+                titles.append(group["title"])
+                levels.add(group["level"])
+
         check(
             titles == EXPECTED_GROUPS,
-            "the column's groups are Preview, Theme, Layout, Publish, Service, Templates",
+            "each tab holds the group it names",
             f"got {titles}",
         )
 
-        levels = {g["level"] for g in groups}
         check(
             len(levels) == 1,
             "every group heading is at the same level - they are peers",
@@ -128,30 +173,68 @@ def main() -> int:
         )
 
         print()
-        print("=== the preview is above the fold ===")
-        preview = next((g for g in groups if g["title"] == "Preview"), None)
-        check(preview is not None, "there is a Preview group")
-
-        if preview is not None:
-            # The aside starts at the top of the body, so "near the
-            # top of the column" means within a screen of it.
+        print("=== the preview is in the CENTRE, beside the editor ===")
+        # Phase 8. The preview was the last thing in the right column,
+        # so seeing the effect of an edit meant scrolling past 3,000 px
+        # of settings. It is now beside the work.
+        preview_place = page.evaluate(
+            """() => {
+  const preview = document.querySelector('#fx-studio-preview');
+  if (!preview) return null;
+  const aside = document.querySelector('aside.fx-studio__aside');
+  const main = document.querySelector('.fx-studio__main');
+  const work = document.querySelector('.fx-studio__work');
+  return {
+    inAside: !!(aside && aside.contains(preview)),
+    inMain: !!(main && main.contains(preview)),
+    inWork: !!(work && work.contains(preview)),
+    top: Math.round(preview.getBoundingClientRect().top),
+  };
+}"""
+        )
+        check(
+            preview_place is not None,
+            "there is a preview",
+            "not found" if preview_place is None else "",
+        )
+        if preview_place is not None:
             check(
-                preview["top"] < 400,
-                "the preview group starts near the top of the column",
-                f"the preview group starts at y = {preview['top']}",
+                not preview_place["inAside"],
+                "the preview is NOT in the right column",
+                f"inAside={preview_place['inAside']}",
             )
             check(
-                preview["top"] == groups[0]["top"],
-                "the preview group is the FIRST group in the column",
-                f"preview at y = {preview['top']}, the first group at y = {groups[0]['top']}",
+                preview_place["inMain"] and preview_place["inWork"],
+                "the preview is in the centre, in the work surface",
+                f"inMain={preview_place['inMain']} inWork={preview_place['inWork']}",
+            )
+            check(
+                preview_place["top"] < 600,
+                "the preview is visible without scrolling",
+                f"the preview starts at y = {preview_place['top']}",
             )
 
         print()
         print("=== the outline's shape ===")
+        # Open the Publish section so its group is the one on screen -
+        # the outline is measured against the VISIBLE section.
+        page.evaluate(
+            """() => {
+  const tab = Array.from(document.querySelectorAll('aside.fx-studio__aside [role=\"tab\"]'))
+    .find(t => t.textContent.trim() === 'Publish');
+  if (tab) tab.click();
+}"""
+        )
+        page.wait_for_timeout(250)
         outline = page.evaluate(
             """() => {
               const aside = document.querySelector('aside.fx-studio__aside');
-              return [...aside.querySelectorAll('h1,h2,h3,h4,h5,h6')].map((h) => ({
+              // Phase 8: only the SELECTED section is on screen, and a
+              // hidden panel's headings are not in the accessibility
+              // tree - so they are not in the outline either.
+              return [...aside.querySelectorAll('h1,h2,h3,h4,h5,h6')]
+                .filter((h) => h.offsetParent !== null || h.getClientRects().length > 0)
+                .map((h) => ({
                 level: h.tagName,
                 text: h.textContent.trim().slice(0, 40),
                 top: Math.round(h.getBoundingClientRect().top),
@@ -161,14 +244,37 @@ def main() -> int:
         for h in outline:
             print(f"      {h['level']} {h['text']!r} at y = {h['top']}")
 
+        # The page template is in the Layout section, so open it to
+        # read its heading.
+        page.evaluate(
+            """() => {
+  const tab = Array.from(document.querySelectorAll('aside.fx-studio__aside [role=\"tab\"]'))
+    .find(t => t.textContent.trim() === 'Layout');
+  if (tab) tab.click();
+}"""
+        )
+        page.wait_for_timeout(250)
+        layout_outline = page.evaluate(
+            """() => {
+  const aside = document.querySelector('aside.fx-studio__aside');
+  return [...aside.querySelectorAll('h1,h2,h3,h4,h5,h6')]
+    .filter((h) => h.offsetParent !== null || h.getClientRects().length > 0)
+    .map((h) => ({
+      level: h.tagName,
+      text: h.textContent.trim().slice(0, 40),
+      top: Math.round(h.getBoundingClientRect().top),
+    }));
+}"""
+        )
+
         publish_level = next(
             (h["level"] for h in outline if h["text"] == "Publish"), None
         )
         page_template_level = next(
-            (h["level"] for h in outline if h["text"] == "Page template"), None
+            (h["level"] for h in layout_outline if h["text"] == "Page template"), None
         )
         page_preview = next(
-            (h for h in outline if h["text"] == "Page preview"), None
+            (h for h in layout_outline if h["text"] == "Page preview"), None
         )
         check(
             page_preview is not None,
@@ -176,8 +282,8 @@ def main() -> int:
             f"found {page_preview}" if page_preview else "not found",
         )
         check(
-            publish_level == "H2",
-            "'Publish' is a top-level group, not a sub-topic of the page template",
+            publish_level == "H3",
+            "'Publish' is a group under its tab, not a sub-topic of the page template",
             f"Publish is an {publish_level}",
         )
         check(

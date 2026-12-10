@@ -61,9 +61,27 @@
   --fx-focus-width: 3px;
   --fx-danger-border: #b3261e;
 
-  --fx-font-heading: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
-  --fx-font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --fx-font-mono: 'Fira Code', ui-monospace, 'SF Mono', Menlo, monospace;
+  /*
+    ONE TYPE STACK.
+
+    'Inter', 'Montserrat' and 'Fira Code' were named here with no
+    @font-face and no webfont link, so they resolved ONLY because
+    they happen to be installed on the machine that built the studio.
+    On any other machine they fell back to system-ui silently - the
+    studio looked right on the author's machine and wrong everywhere
+    else.
+
+    The published end-user surface already uses a system stack, and it
+    is the correct answer for a tool that ships as static files: no
+    network request, no FOUT, no licensing question, and it uses the
+    reader's own UI font.
+
+    So the studio uses the SAME stack. One typeface, differentiated by
+    weight and size rather than by family.
+  */
+  --fx-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --fx-font-heading: var(--fx-font);
+  --fx-font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
 
   --fx-font-size: 16px;
   --fx-line-height: 1.55;
@@ -97,6 +115,22 @@
 .fx-form *::before,
 .fx-form *::after {
   box-sizing: inherit;
+}
+
+/*
+  The studio's own chrome is NOT inside a .fx-form - that class is
+  the PUBLISHED form's root - so the studio's inputs were
+  content-box, and an input's padding and border were added OUTSIDE
+  the width its grid column gave it. That is what put 169 px of
+  content in a 143 px column.
+
+  The studio gets the same box model as the form it renders.
+*/
+.fx-studio,
+.fx-studio *,
+.fx-studio *::before,
+.fx-studio *::after {
+  box-sizing: border-box;
 }
 
 .fx-form__body {
@@ -464,20 +498,36 @@
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  font-family: var(--fx-font, 'Inter', system-ui, sans-serif);
+  font-family: var(--fx-font);
   color: #14181f;
   background: #f7f8fa;
 }
 
 .fx-studio__header {
-  padding: var(--studio-gap) var(--studio-gap) 0;
+  /*
+    THE HEADER IS CHROME.
+
+    It measured 69 px with no bottom rule, a transparent background and
+    8 px of padding, while the columns below had 16 px. The result was
+    a title floating in space: the h1's left edge did not line up with
+    the columns' left edges, and nothing separated the title from the
+    work.
+
+    Now it has a bottom rule, the SAME horizontal rhythm as the
+    columns, and a background - so the page has a top edge and the
+    work area starts below it.
+  */
+  padding: var(--studio-gap) var(--studio-gap);
+  background: #ffffff;
+  border-bottom: 1px solid #e3e7ed;
 }
 
 .fx-studio__title {
   margin: 0;
-  font-family: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--fx-font-heading);
   font-size: 1.4rem;
-  font-weight: 600;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 
 .fx-studio__subtitle {
@@ -497,18 +547,49 @@
   border-radius: 4px;
 }
 
+/*
+  THREE PANES, EACH SCROLLING ITSELF.
+
+  The grid used `align-items: start`, so each column was only as tall
+  as its content and the PAGE scrolled as one document. The editor
+  column ended at y=772 while the settings column ran to y=3,810, so
+  scrolling past the editor left a 3,038-px empty band down the
+  middle with a narrow strip of settings hanging at the right edge.
+
+  The fix is the standard three-pane behaviour: the shell is a
+  fixed-height flex row, and each column scrolls inside itself. The
+  settings column is now always adjacent to the editor, at every
+  scroll position.
+*/
+.fx-studio {
+  height: 100vh;
+  overflow: hidden;
+}
+
 .fx-studio__body {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 380px;
+  grid-template-columns: 186px minmax(0, 1fr) 380px;
   gap: var(--studio-gap);
   padding: var(--studio-gap);
-  align-items: start;
+  align-items: stretch;
   flex: 1;
+  min-height: 0;
 }
 
 @media (max-width: 1100px) {
+  /*
+    Below 1100 px there is no room for three panes, so the columns
+    stack - and then the PAGE has to scroll again, which is why the
+    shell's overflow is restored here.
+  */
+  .fx-studio {
+    height: auto;
+    overflow: visible;
+  }
+
   .fx-studio__body {
     grid-template-columns: 1fr;
+    min-height: 0;
   }
 }
 
@@ -519,11 +600,17 @@
   border: 1px solid #e3e7ed;
   border-radius: 12px;
   padding: var(--studio-gap);
+  min-height: 0; min-width: 0;
+  overflow-y: auto;
 }
 
+/*
+  The sidebar was `position: sticky` because the PAGE scrolled. Now
+  the sidebar scrolls inside its own pane, so sticky would pin it to a
+  container that never scrolls - it is dropped.
+*/
 .fx-studio__sidebar {
-  position: sticky;
-  top: var(--studio-gap);
+  position: static;
 }
 
 .fx-studio__empty {
@@ -676,6 +763,13 @@
   width: 28px;
   height: 28px;
   margin-top: 6px;
+  /*
+    Without this the button falls to the UA default - Arial - while
+    the rest of the studio is in the body font. Four buttons in a
+    different typeface is the most visible tell that a surface was
+    assembled rather than designed.
+  */
+  font-family: inherit;
   font-size: 1rem;
   line-height: 1;
   color: #59616e;
@@ -1054,7 +1148,7 @@
 }
 
 .fx-issues__path {
-  font-family: 'Fira Code', ui-monospace, monospace;
+  font-family: var(--fx-font-mono);
   font-size: 0.75rem;
   color: #59616e;
 }
@@ -1307,7 +1401,7 @@
 .fx-preview__data {
   margin: 8px 0 0;
   padding: 10px;
-  font-family: 'Fira Code', ui-monospace, monospace;
+  font-family: var(--fx-font-mono);
   font-size: 0.75rem;
   background: #f1f3f6;
   border-radius: 6px;
@@ -1363,7 +1457,7 @@
 }
 
 .fx-textarea--code {
-  font-family: 'Fira Code', ui-monospace, monospace;
+  font-family: var(--fx-font-mono);
   font-size: 0.75rem;
   line-height: 1.5;
 }
@@ -1884,7 +1978,7 @@
 .fx-publish__url .fx-input {
   flex: 1 1 auto;
   min-width: 0;
-  font-family: var(--fx-font-mono, ui-monospace, monospace);
+  font-family: var(--fx-font-mono);
   font-size: 0.75rem;
 }
 
@@ -1985,4 +2079,225 @@
 .fx-signature__hint {
   color: var(--fx-text-muted);
   font-size: 0.875rem;
+}
+
+/*
+  ============================================================
+  PHASE 8 - THE PAGE ITSELF.
+
+  The studio's information architecture was right after Phase 7, but
+  the PAGE was not: the columns did not scroll independently (so a
+  3,038-px void ran down the middle), the header was a floating title
+  with no rule and 8 px of padding against the columns' 16, the right
+  column stacked six groups over 3,717 px, and four buttons rendered
+  in Arial because they did not inherit the body font.
+
+  These are the rules that fix that.
+  ============================================================
+*/
+
+/*
+  THE WORKING SURFACE: EDITOR BESIDE PREVIEW.
+
+  The preview is the answer to "what am I making", so it belongs
+  beside the work, not 3,000 px below it in another column.
+*/
+.fx-studio__work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 288px;
+  gap: var(--studio-gap);
+  align-items: start;
+  min-height: 0;
+}
+
+.fx-studio__preview {
+  background: #ffffff;
+  border: 1px solid #e3e7ed;
+  border-radius: 12px;
+  padding: var(--studio-gap);
+  position: sticky;
+  top: 0;
+}
+
+/*
+  Below 1400 px there is no room for the editor and the preview side
+  by side, so the preview drops below the editor. Below 1100 px the
+  three panes stack as well.
+*/
+/*
+  Below 1560 px the editor needs the whole centre column: its field
+  row is five columns wide and does not fit in half of it. The preview
+  drops below the editor instead - still beside the work, still
+  visible, and the editor is not squeezed to fit next to it.
+*/
+@media (max-width: 1560px) {
+  .fx-studio__work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fx-studio__preview {
+    position: static;
+  }
+}
+
+/*
+  THE INSPECTOR'S TAB STRIP.
+
+  The same tab idiom the authoring modes use, so the studio has one
+  way of saying "choose one of several, show one".
+*/
+.fx-studio__inspector-tabs {
+  display: flex;
+  /*
+    Five labels do not fit across the column at its old width.
+    Wrapping put "Templates" on a second line, which reads as two
+    rows of tabs rather than one strip; scrolling sideways hid the
+    last label behind the edge, which is worse - a section you
+    cannot see is a section you do not know exists.
+
+    So the strip COMPRESSES: every label takes an equal share of
+    the width and the text shrinks to fit. Nothing is hidden and
+    nothing scrolls.
+  */
+  flex-wrap: nowrap;
+  gap: 2px;
+  margin-bottom: var(--studio-gap);
+  padding-bottom: var(--studio-gap);
+  border-bottom: 1px solid #e3e7ed;
+}
+
+.fx-studio__inspector-tabs .fx-tab-button {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 0.75rem;
+  padding: 6px 4px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fx-studio__inspector-panel[hidden] {
+  display: none;
+}
+
+/*
+  The inspector's sections are h3 under the tab strip's h2, so the
+  outline says "Design" contains "Theme" rather than making every
+  group a peer of every other group.
+*/
+
+/*
+  THE FREEFORM ROW IS A GRID, NOT A WRAPPING FLEX ROW.
+
+  Measured at 1280 px, the row was 500 px wide with five cells: the
+  Label/Type pair fitted on the first line and Section/Required/tools
+  wrapped to a second - so the up/down/delete buttons ended up
+  vertically aligned with the checkbox rather than with the fields they
+  belong to, and the fields started at different x positions on
+  different rows.
+
+  A named-column grid fixes that: every cell sits on the same vertical
+  line on every row, at every width. Below 900 px the row becomes a
+  stacked form, which is the standard narrow-viewport behaviour.
+*/
+.fx-field-list__row {
+  display: grid;
+  /*
+    The Section select holds a group's name - "Employment
+    Application", "Equipment and Contact Details" - and it needs
+    about 130 px to show one. At 1.1fr it was getting 63 px, so
+    every section read "E...".
+
+    So Section and Type get the width they need, and the LABEL
+    column - which is free text and can be shortened by the eye
+    rather than clipped - absorbs whatever is left.
+  */
+  grid-template-columns:
+    minmax(96px, 1fr)
+    170px
+    176px
+    minmax(80px, auto)
+    auto;
+  grid-template-areas:
+    'label type section required tools'
+    'advanced advanced advanced advanced advanced';
+  gap: 8px 10px;
+  align-items: end;
+  padding: 8px 0;
+  border-bottom: 1px solid #eef1f5;
+}
+
+.fx-field-list__label { grid-area: label; }
+.fx-field-list__type { grid-area: type; }
+.fx-field-list__section { grid-area: section; }
+.fx-field-list__required { grid-area: required; }
+.fx-field-list__tools { grid-area: tools; }
+
+/*
+  The cells' own flex rules fought the grid: `flex: 1 1 200px` on a
+  grid item is ignored for sizing but still sets a minimum, which is
+  what made a long label force the row wider than its container (276 px
+  of content in a 250 px box). The grid's minmax(0, ...) does the
+  sizing instead.
+*/
+.fx-field-list__row .fx-field {
+  flex: none;
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+/*
+  An <input>'s default min-content width is about twenty characters,
+  so it refuses to shrink below that and pushes the row wider than its
+  container - which is what the 276-px-of-content-in-a-250-px-box
+  measurement was. min-width: 0 lets the control shrink with its
+  column.
+*/
+.fx-field-list__row .fx-input,
+.fx-field-list__row select {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+
+.fx-field-list__row .fx-field--grow {
+  flex: none;
+  min-width: 0;
+}
+
+.fx-field-list__row .fx-field--checkbox {
+  align-self: end;
+}
+
+/*
+  The "advanced options" button spans the whole row, so it never
+  competes with the fields for space.
+*/
+.fx-field-list__row > .fx-button {
+  grid-area: advanced;
+  justify-self: start;
+}
+
+@media (max-width: 900px) {
+  /*
+    Below 900 px there is no room for five columns, so the row
+    becomes a stacked form: each control sits under its own label.
+  */
+  .fx-field-list__row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'label'
+      'type'
+      'section'
+      'required'
+      'tools'
+      'advanced';
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .fx-field-list__row .fx-field--checkbox {
+    align-self: start;
+  }
 }

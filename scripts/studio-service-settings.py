@@ -125,7 +125,20 @@ def main(argv=None):
         page.wait_for_timeout(900)
 
         # --- where the token fields live ------------------------------
+        #
+        # Phase 8: the right column shows ONE section at a time, so
+        # the Service section has to be opened before its fields are
+        # in the DOM.
         print("=== the token fields are in their own group ===")
+        page.evaluate(
+            """() => {
+  const tab = Array.from(document.querySelectorAll('.fx-studio__aside [role="tab"]'))
+    .find(t => (t.textContent || '').trim() === 'Service');
+  if (tab) tab.click();
+  return !!tab;
+}"""
+        )
+        page.wait_for_timeout(400)
         location = page.evaluate(
             """() => {
   const fields = Array.from(document.querySelectorAll('.fx-field'))
@@ -139,7 +152,7 @@ def main(argv=None):
   const describe = (el) => {
     if (!el) return 'MISSING';
     const section = el.closest('section');
-    const heading = section ? section.querySelector('h2') : null;
+    const heading = section ? section.querySelector('h3') : null;
     const headingText = heading ? (heading.textContent || '').trim() : '(no group heading)';
     const label = el.querySelector('.fx-label');
     return (label ? (label.textContent || '').trim() : '(no label)') + ' -> group ' + headingText;
@@ -174,9 +187,19 @@ def main(argv=None):
         # --- the publish group holds no token field --------------------
         print()
         print("=== the publish group holds no token field ===")
+        # Phase 8: the Publish section is behind its own tab.
+        page.evaluate(
+            """() => {
+  const tab = Array.from(document.querySelectorAll('.fx-studio__aside [role="tab"]'))
+    .find(t => (t.textContent || '').trim() === 'Publish');
+  if (tab) tab.click();
+  return !!tab;
+}"""
+        )
+        page.wait_for_timeout(400)
         publish_scope = page.evaluate(
             """() => {
-  const heading = Array.from(document.querySelectorAll('.fx-studio__aside h2'))
+  const heading = Array.from(document.querySelectorAll('.fx-studio__aside h3'))
     .find(h => (h.textContent || '').trim() === 'Publish');
   if (!heading) return null;
   const section = heading.closest('section');

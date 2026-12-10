@@ -49,6 +49,31 @@ import { PAGE_TEMPLATES } from '../core/template/page-templates.js';
 /** The authoring path the studio is currently using. */
 export type StudioMode = 'paste' | 'freeform' | 'generate';
 
+/**
+ * The section of the inspector showing on the right.
+ *
+ * The right column stacks one section at a time. The sections are
+ * grouped by what they are FOR, not by where they used to sit:
+ *
+ * - `design`   - the theme catalogue and the user's templates. What
+ *                it looks like.
+ * - `layout`   - the page template and the starting point. How it is
+ *                arranged.
+ * - `publish`  - where the published document will live.
+ * - `service`  - the operator's two tokens.
+ * - `templates`- what templates exist and what to do with them.
+ */
+export type InspectorSection = 'design' | 'layout' | 'publish' | 'service' | 'templates';
+
+/** The inspector's sections, in the order they appear in the tab strip. */
+export const INSPECTOR_SECTIONS: ReadonlyArray<{ id: InspectorSection; label: string }> = [
+  { id: 'design', label: 'Design' },
+  { id: 'layout', label: 'Layout' },
+  { id: 'publish', label: 'Publish' },
+  { id: 'service', label: 'Service' },
+  { id: 'templates', label: 'Templates' },
+];
+
 /** Props for the studio. */
 export interface FormStudioProps {
   /** Where forms are persisted. Defaults to an in-memory store. */
@@ -144,7 +169,18 @@ export function FormStudio({
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [mode, setMode] = useState<StudioMode>('paste');
   const [dirty, setDirty] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(true);
+  /*
+  THE INSPECTOR'S ACTIVE SECTION.
+
+  The right column was six groups in one stream - 104 controls over
+  3,717 px - and a person had to scroll through all of it to reach
+  any one part.
+
+  Now it is one group at a time, chosen from a tab strip. The column's
+  height becomes the height of the TALLEST single group rather than
+  the sum of all of them.
+*/
+const [inspectorSection, setInspectorSection] = useState<InspectorSection>('design');
 
   /*
    * The save state.
@@ -498,12 +534,13 @@ export function FormStudio({
             </div>
           </div>
 
-          <div
-            role="tabpanel"
-            id={`fx-panel-${mode}`}
-            aria-labelledby={`fx-tab-${mode}`}
-            className="fx-studio__panel"
-          >
+          <div className="fx-studio__work">
+            <div
+              role="tabpanel"
+              id={`fx-panel-${mode}`}
+              aria-labelledby={`fx-tab-${mode}`}
+              className="fx-studio__panel"
+            >
             {mode === 'paste' ? (
               <SchemaEditor
                 key={selected?.id ?? 'new'}
@@ -537,6 +574,33 @@ export function FormStudio({
                 saveState={editorSaveState}
               />
             ) : null}
+            </div>
+
+            {/*
+              THE PREVIEW IS THE FOCAL POINT, AND IT IS IN THE CENTRE.
+
+              The live preview is the answer to "what am I making", and
+              the studio used to put it last in the right column - so
+              seeing the effect of an edit meant scrolling past 3,000
+              px of settings, and then the preview sat alone in a
+              column of its own.
+
+              Now it is beside the editor. Both are live, both are
+              visible, and neither is far from the other. The preview
+              is no longer collapsible: a focal point that can be
+              hidden is not one.
+            */}
+            <section className="fx-studio__preview" id="fx-studio-preview" aria-label="Live preview">
+              {selected ? (
+                <PreviewPane
+                  form={selected}
+                  templates={availableTemplates}
+                  {...(onSubmit ? { onSubmit: (data: Record<string, unknown>) => onSubmit(selected, data) } : {})}
+                />
+              ) : (
+                <p className="fx-studio__empty">Save a form to see its preview.</p>
+              )}
+            </section>
           </div>
         </main>
 
@@ -576,175 +640,231 @@ export function FormStudio({
           publishing was a sub-topic of the page template.
         */}
         <aside className="fx-studio__aside" aria-label="Form presentation">
-          {/*
-            THE PREVIEW, AT THE TOP.
+              {/*
+            THE INSPECTOR.
 
-            The live preview is the thing that shows you what you are
-            making. It was the LAST thing in the column, 5,600 px below
-            the top, so seeing the effect of an edit meant scrolling
-            past everything else.
+            Six groups used to be stacked in this column - 104 controls
+            over 3,717 px - and reaching any one of them meant
+            scrolling through all the others.
+
+            Now it is ONE section at a time, chosen from a tab strip.
+            The column's height is the height of the tallest single
+            section rather than the sum of all of them, and the tab
+            strip says what is in the column without scrolling it.
+
+            This is the same tablist/tabpanel idiom Phase 5 used for
+            the two authoring modes, so the studio has ONE way of
+            saying "choose one of several, show one".
           */}
-          <StudioGroup
-            title="Preview"
-            level={2}
-            aside={
+          <div className="fx-studio__inspector-tabs" role="tablist" aria-label="Form settings">
+            {INSPECTOR_SECTIONS.map((section) => (
               <button
+                key={section.id}
                 type="button"
-                className="fx-disclosure"
-                aria-expanded={previewOpen}
-                aria-controls="fx-studio-preview"
-                onClick={() => setPreviewOpen((open) => !open)}
+                role="tab"
+                id={`fx-inspector-tab-${section.id}`}
+                aria-selected={inspectorSection === section.id}
+                aria-controls={`fx-inspector-panel-${section.id}`}
+                tabIndex={inspectorSection === section.id ? 0 : -1}
+                className={`fx-tab-button${inspectorSection === section.id ? ' fx-tab-button--active' : ''}`}
+                onClick={() => setInspectorSection(section.id)}
+                onKeyDown={(event) => {
+                  /*
+                    The arrow keys move between the tabs, the way a
+                    tablist is expected to behave - so the strip is
+                    reachable and operable without a mouse.
+                  */
+                  const index = INSPECTOR_SECTIONS.findIndex((s) => s.id === inspectorSection);
+                  let next = index;
+                  if (event.key === 'ArrowRight') next = (index + 1) % INSPECTOR_SECTIONS.length;
+                  else if (event.key === 'ArrowLeft') next = (index - 1 + INSPECTOR_SECTIONS.length) % INSPECTOR_SECTIONS.length;
+                  else if (event.key === 'Home') next = 0;
+                  else if (event.key === 'End') next = INSPECTOR_SECTIONS.length - 1;
+                  else return;
+                  event.preventDefault();
+                  const target = INSPECTOR_SECTIONS[next];
+                  if (target) setInspectorSection(target.id);
+                }}
               >
-                {previewOpen ? 'Hide' : 'Show'}
+                {section.label}
               </button>
-            }
-          >
-            <div id="fx-studio-preview" hidden={!previewOpen}>
-              {selected ? (
-                <PreviewPane
-                  form={selected}
-                  templates={availableTemplates}
-                  {...(onSubmit ? { onSubmit: (data: Record<string, unknown>) => onSubmit(selected, data) } : {})}
-                />
-              ) : (
-                <p className="fx-studio__empty">Save a form to see its preview.</p>
-              )}
+            ))}
+          </div>
+
+          {INSPECTOR_SECTIONS.map((section) => (
+            <div
+              key={section.id}
+              role="tabpanel"
+              id={`fx-inspector-panel-${section.id}`}
+              aria-labelledby={`fx-inspector-tab-${section.id}`}
+              className="fx-studio__inspector-panel"
+              hidden={inspectorSection !== section.id}
+            >
+              {section.id === 'design' ? (
+                selected ? (
+                  <>
+                    {/*
+                      THE THEME.
+
+                      The catalogue comes first within this section
+                      because it is where most themes live - 51 themes
+                      in two brands, three modes each. The picker below
+                      is for templates the USER has made, which are a
+                      different kind of thing: a catalogue theme is a
+                      brand's colour scheme, a user template is a
+                      starting point they have adjusted.
+
+                      Phase 4 gives the catalogue a search box and
+                      collapses the families; that is why the
+                      catalogue is its own group rather than sharing
+                      one with the picker.
+                    */}
+                    <StudioGroup title="Theme" level={3}>
+                      <CataloguePicker
+                        form={selected}
+                        brand={catalogueBrand}
+                        onBrandChange={setCatalogueBrand}
+                        mode={catalogueMode}
+                        onModeChange={setCatalogueMode}
+                        onChange={(templateId) => {
+                          void registry.update(selected.id, { templateId });
+                        }}
+                      />
+
+                      <TemplatePicker
+                        form={selected}
+                        templates={availableTemplates}
+                        onChange={(templateId) => {
+                          void registry.update(selected.id, { templateId });
+                        }}
+                      />
+                    </StudioGroup>
+                  </>
+                ) : (
+                  <p className="fx-studio__empty">Save a form to choose a theme.</p>
+                )
+              ) : null}
+
+              {section.id === 'layout' ? (
+                selected ? (
+                  <>
+                    {/*
+                      THE LAYOUT.
+
+                      The page template is a DIFFERENT thing from the
+                      visual template: it lays out the page around the
+                      form rather than choosing the design tokens. It
+                      lives in the studio's aside because it is
+                      authoring chrome - a published form carries
+                      neither.
+                    */}
+                    <StudioGroup title="Layout" level={3}>
+                      <PageTemplateEditor
+                        form={selected}
+                        onChange={(pageTemplate) => {
+                          void registry.update(selected.id, { pageTemplate });
+                        }}
+                      />
+                    </StudioGroup>
+                  </>
+                ) : (
+                  <p className="fx-studio__empty">Save a form to choose a layout.</p>
+                )
+              ) : null}
+
+              {section.id === 'publish' ? (
+                selected ? (
+                  <>
+                    {/*
+                      PUBLISHING. A published form is a static
+                      document, and this panel says where it will live.
+                      The document is produced by the same
+                      `publishDocument` the command line uses, so the
+                      two are the same bytes.
+                    */}
+                    <StudioGroup title="Publish" level={3}>
+                      <PublishPanel
+                        form={selected}
+                        template={availableTemplates.find(
+                          (candidate) => candidate.id === selected.templateId,
+                        )}
+                        pageTemplates={PAGE_TEMPLATES}
+                        pageTemplateId={selected.pageTemplate}
+                        onPageTemplateChange={(pageTemplate) => {
+                          void registry.update(selected.id, { pageTemplate });
+                        }}
+                        baseUrl={serviceUrl}
+                        serviceToken={serviceToken}
+                        formToken={formToken}
+                      />
+                    </StudioGroup>
+                  </>
+                ) : (
+                  <p className="fx-studio__empty">Save a form to publish it.</p>
+                )
+              ) : null}
+
+              {section.id === 'service' ? (
+                <>
+                  {/*
+                    THE SERVICE SETTINGS.
+
+                    The two tokens are the operator's, not the form's,
+                    so they live in their own section rather than
+                    inside the publish panel - where a person
+                    authoring a form would have had to read three
+                    paragraphs about publishing to find them, and
+                    where they had no reason to be.
+
+                    They are on their own TAB because they are the one
+                    thing a person uses least: most forms are open, and
+                    most services are local with no token. Someone who
+                    needs it knows to look for it; someone who does not
+                    is not interrupted.
+                  */}
+                  <StudioGroup title="Service" level={3}>
+                    <ServiceSettings
+                      serviceToken={serviceToken}
+                      formToken={formToken}
+                      onServiceTokenChange={setServiceToken}
+                      onFormTokenChange={setFormToken}
+                    />
+                  </StudioGroup>
+                </>
+              ) : null}
+
+              {section.id === 'templates' ? (
+                <>
+                  {/*
+                    THE TEMPLATE MANAGER.
+
+                    The picker answers "which template does this form
+                    use?". The manager answers "what templates exist,
+                    and what can I do to them?". They are different
+                    questions, so they get different controls - and
+                    the manager is shown even when no form is
+                    selected, because managing templates does not
+                    require a form.
+                  */}
+                  <StudioGroup title="Templates" level={3}>
+                    <TemplateManager
+                      templates={templateRegistry.templates}
+                      onRename={(id, name) => {
+                        void templateRegistry.update(id, { name });
+                      }}
+                      onDuplicate={(id) => {
+                        void templateRegistry.duplicate(id);
+                      }}
+                      onDelete={(id) => {
+                        void templateRegistry.remove(id);
+                      }}
+                      onCreate={() => setCreatingTemplate(true)}
+                    />
+                  </StudioGroup>
+                </>
+              ) : null}
             </div>
-          </StudioGroup>
-
-          {selected ? (
-            <>
-              {/*
-                THE THEME.
-
-                The catalogue comes first within this group because it
-                is where most themes live - 51 themes in two brands,
-                three modes each. The picker below is for templates the
-                USER has made, which are a different kind of thing: a
-                catalogue theme is a brand's colour scheme, a user
-                template is a starting point they have adjusted.
-
-                Phase 4 gives the catalogue a search box and collapses
-                the families; that is why the catalogue is its own
-                group rather than sharing one with the picker.
-              */}
-              <StudioGroup title="Theme" level={2}>
-                <CataloguePicker
-                  form={selected}
-                  brand={catalogueBrand}
-                  onBrandChange={setCatalogueBrand}
-                  mode={catalogueMode}
-                  onModeChange={setCatalogueMode}
-                  onChange={(templateId) => {
-                    void registry.update(selected.id, { templateId });
-                  }}
-                />
-
-                <TemplatePicker
-                  form={selected}
-                  templates={availableTemplates}
-                  onChange={(templateId) => {
-                    void registry.update(selected.id, { templateId });
-                  }}
-                />
-              </StudioGroup>
-
-              {/*
-                THE LAYOUT.
-
-                The page template is a DIFFERENT thing from the visual
-                template: it lays out the page around the form rather
-                than choosing the design tokens. It lives in the
-                studio's aside because it is authoring chrome - a
-                published form carries neither.
-              */}
-              <StudioGroup title="Layout" level={2}>
-                <PageTemplateEditor
-                  form={selected}
-                  onChange={(pageTemplate) => {
-                    void registry.update(selected.id, { pageTemplate });
-                  }}
-                />
-              </StudioGroup>
-
-              {/*
-                PUBLISHING. A published form is a static document, and
-                this panel says where it will live. The document is
-                produced by the same `publishDocument` the command
-                line uses, so the two are the same bytes.
-
-                The panel's own heading is an h3, so "Publish" is a
-                PEER of "Page template" and "Preview" rather than a
-                child of one of them. Phase 6 moves the two operator
-                tokens out of here into their own "Service" group.
-              */}
-              <StudioGroup title="Publish" level={2}>
-                <PublishPanel
-                  form={selected}
-                  template={availableTemplates.find(
-                    (candidate) => candidate.id === selected.templateId,
-                  )}
-                  pageTemplates={PAGE_TEMPLATES}
-                  pageTemplateId={selected.pageTemplate}
-                  onPageTemplateChange={(pageTemplate) => {
-                    void registry.update(selected.id, { pageTemplate });
-                  }}
-                  baseUrl={serviceUrl}
-                  serviceToken={serviceToken}
-                  formToken={formToken}
-                />
-              </StudioGroup>
-              {/*
-                THE SERVICE SETTINGS.
-
-                The two tokens are the operator's, not the form's, so
-                they live in their own group rather than inside the
-                publish panel - where a person authoring a form would
-                have had to read three paragraphs about publishing to
-                find them, and where they had no reason to be.
-
-                The group is LAST because it is the one a person uses
-                least: most forms are open, and most services are
-                local with no token. Someone who needs it knows to
-                look for it; someone who does not is not interrupted.
-              */}
-              <StudioGroup title="Service" level={2}>
-                <ServiceSettings
-                  serviceToken={serviceToken}
-                  formToken={formToken}
-                  onServiceTokenChange={setServiceToken}
-                  onFormTokenChange={setFormToken}
-                />
-              </StudioGroup>
-
-            </>
-          ) : null}
-
-          {/*
-            THE TEMPLATE MANAGER.
-
-            The picker answers "which template does this form use?". The
-            manager answers "what templates exist, and what can I do to
-            them?". They are different questions, so they get
-            different controls - and the manager is shown even when no
-            form is selected, because managing templates does not
-            require a form.
-          */}
-          <StudioGroup title="Templates" level={2}>
-            <TemplateManager
-              templates={templateRegistry.templates}
-              onRename={(id, name) => {
-                void templateRegistry.update(id, { name });
-              }}
-              onDuplicate={(id) => {
-                void templateRegistry.duplicate(id);
-              }}
-              onDelete={(id) => {
-                void templateRegistry.remove(id);
-              }}
-              onCreate={() => setCreatingTemplate(true)}
-            />
-          </StudioGroup>
+          ))}
         </aside>
       </div>
 

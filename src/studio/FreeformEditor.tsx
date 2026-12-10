@@ -246,7 +246,7 @@ export function FreeformEditor({
             return (
               <li key={index} className="fx-field-list__item">
                 <div className="fx-field-list__row">
-                  <label className="fx-field fx-field--grow">
+                  <label className="fx-field fx-field--grow fx-field-list__label">
                     <span className="fx-label">Label</span>
                     <input
                       className="fx-input"
@@ -255,7 +255,7 @@ export function FreeformEditor({
                     />
                   </label>
 
-                  <label className="fx-field">
+                  <label className="fx-field fx-field-list__type">
                     <span className="fx-label">Type</span>
                     <select
                       className="fx-input"
@@ -290,7 +290,7 @@ export function FreeformEditor({
                     </select>
                   </label>
 
-                  <label className="fx-field">
+                  <label className="fx-field fx-field-list__section">
                     <span className="fx-label">Section</span>
                     <input
                       className="fx-input"
@@ -301,7 +301,7 @@ export function FreeformEditor({
                     />
                   </label>
 
-                  <label className="fx-field fx-field--checkbox">
+                  <label className="fx-field fx-field--checkbox fx-field-list__required">
                     <input
                       type="checkbox"
                       checked={field.required === true}

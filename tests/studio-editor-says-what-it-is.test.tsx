@@ -196,8 +196,18 @@ describe('5.2 the two editors and the generator are not peers', () => {
   it('the generator sits in its own tablist', () => {
     const source = readFileSync(join(SRC, 'FormStudio.tsx'), 'utf8');
 
-    // Two tablists: one for the editors, one for the generator.
-    expect(source.match(/role="tablist"/g)?.length).toBe(2);
+    // Three tablists: one for the editors, one for the generator, and
+    // one for the inspector's sections (Phase 8).
+    expect(source.match(/role="tablist"/g)?.length).toBe(3);
+  });
+
+  it('the inspector has its own tablist, separate from the authoring modes', () => {
+    const source = readFileSync(join(SRC, 'FormStudio.tsx'), 'utf8');
+
+    // Phase 8. The right column's five sections are chosen from a tab
+    // strip of their own, so choosing a setting is not choosing an
+    // authoring method.
+    expect(source).toMatch(/aria-label="Form settings"/);
   });
 
   it('the two editors share a tablist', () => {
