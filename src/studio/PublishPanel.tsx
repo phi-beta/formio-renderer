@@ -26,6 +26,7 @@ import { resolvePageTemplateForForm } from '../core/template/page-templates.js';
 import type { FormDefinition } from '../core/registry/registry.js';
 import type { FormTemplate } from '../core/theme/theme.js';
 import type { PageTemplate } from '../core/template/page-templates.js';
+import { StandaloneExport } from './StandaloneExport.js';
 
 /** Props for the publish panel. */
 export interface PublishPanelProps {
@@ -298,6 +299,20 @@ export function PublishPanel({
           />
         </details>
       ) : null}
+
+      {/*
+        THE STAND-ALONE FILE.
+
+        Publishing puts the form on the service, where it can be
+        linked to and updated. Taking the form AWAY is a different
+        thing: the author wants the file, not a deployment of it -
+        to email, to archive, to open on a machine with no network.
+
+        So it is a separate section rather than another button next
+        to "Publish this form". The two do different things and the
+        person should not have to know which button does which.
+      */}
+      <StandaloneExport form={form} template={template} />
     </div>
   );
 }

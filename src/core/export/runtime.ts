@@ -86,6 +86,23 @@ export interface PageInfo {
  *
  * @param deps - The core behaviours, injected by the bundle.
  */
+/**
+ * Is this checkbox one of several that together make up ONE field?
+ *
+ * A `selectboxes` component renders a GROUP of checkboxes that share
+ * the field's name; a `checkbox` component renders exactly one. The
+ * two carry different values - a group holds the LIST of the selected
+ * options, a single checkbox holds a boolean - so the reader has to
+ * tell them apart.
+ *
+ * The field's wrapper carries its type as `data-fx-type`, which is
+ * how the type is known without inferring it from the DOM shape.
+ */
+function isCheckboxGroup(element: HTMLInputElement): boolean {
+  const wrapper = element.closest('[data-fx-type]');
+  return wrapper?.getAttribute('data-fx-type') === 'selectboxes';
+}
+
 export function createStandaloneRuntime(deps: StandaloneDeps) {
   return {
     /**
@@ -246,7 +263,16 @@ export function createStandaloneRuntime(deps: StandaloneDeps) {
           const value = getPath(values, path);
           if (value === undefined) continue;
           if (element.type === 'checkbox') {
-            element.checked = value === true;
+            // A checkbox GROUP - a `selectboxes` - holds an ARRAY of
+            // the selected options, while a single `checkbox` holds a
+            // boolean. The wrapper carries the field's type, so the
+            // two are told apart here.
+            if (isCheckboxGroup(element)) {
+              const selected = Array.isArray(value) ? value : [];
+              element.checked = selected.some((entry) => String(entry) === element.value);
+            } else {
+              element.checked = value === true;
+            }
           } else if (element.type === 'radio') {
             // A radio group is one field; only the option whose value
             // matches is checked.
@@ -287,6 +313,25 @@ export function createStandaloneRuntime(deps: StandaloneDeps) {
         if (!path) return;
         let value: unknown;
         if (element.type === 'checkbox') {
+          if (isCheckboxGroup(element)) {
+            // A `selectboxes` group is ONE field with several boxes.
+            // Every box shares the field's name, so a box's own
+            // checked state is not the field's value - the field's
+            // value is the LIST of the boxes that are checked. Reading
+            // one box at a time would collapse the group to a
+            // boolean and the field could never satisfy its own
+            // option validation.
+            const group = Array.from(
+              container.querySelectorAll<HTMLInputElement>(
+                `[data-fx-key][data-fx-type="selectboxes"] [name="${CSS.escape(path)}"]`,
+              ),
+            );
+            const selected = group
+              .filter((box) => box.checked)
+              .map((box) => box.value);
+            setPath(values, path, selected);
+            return;
+          }
           value = element.checked;
         } else if (element.type === 'radio') {
           // A radio group is one field. Only the checked option

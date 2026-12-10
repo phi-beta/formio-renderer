@@ -335,14 +335,27 @@ address.
 
 ### Export a standalone form
 
+**From the studio:** open a form, choose the **Publish** tab, and use the
+**Stand-alone file** section. Pick where the answers go — *save as a file*
+(the default, and the only option that works with no network), *send to a
+URL*, or *discard them* — and press **Download the file**.
+
+**From the command line:**
+
 ```bash
 npm run build
 node scripts/export-standalone.mjs form.json out.html
 ```
 
-The output is **one self-contained HTML file** that a user can open, email, or
-drop on a file share. It carries the core's runtime, so the form validates
-live in the browser and submits itself — no web server involved.
+Either way the output is **one self-contained HTML file** that a user can
+open, email, or drop on a file share. It carries the core's runtime, so the
+form validates live in the browser and submits itself — no web server
+involved, and no network.
+
+A stand-alone form is **not** a published form. A published form is a
+static document that POSTs to the service, so it needs that service to
+exist. A stand-alone form carries its own runtime and needs nothing — which
+is why it is a separate export and not a flag on the published one.
 
 ### Choose where the data goes
 
@@ -588,6 +601,8 @@ string (a file, a signature and a survey).
 | `scripts/a11y-live-scan.py` | axe-core finds no violations in the React renderer or the studio (8/8 clean) |
 | `scripts/a11y-published-scan.py` | axe-core finds no violations in the document the service serves (2/2 clean) |
 | `tests/stylesheet.test.ts` | The stylesheets style the classes the renderer emits, and resolve every custom property they reference |
+| `tests/standalone-runtime.test.ts` | The runtime reads a checkbox GROUP as a list, and a single checkbox as a boolean |
+| `scripts/studio-standalone-export.py` | The studio's stand-alone file carries no external reference, is styled, and works from `file://` (26 checks) |
 
 ### The styling contract
 

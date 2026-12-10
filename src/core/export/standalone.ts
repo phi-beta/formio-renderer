@@ -55,7 +55,26 @@ export interface StandaloneExportOptions {
    *
    * Injected so the export does not depend on a stylesheet pipeline.
    */
+  /**
+   * The CSS for the form.
+   *
+   * Injected so the export does not depend on a stylesheet pipeline.
+   *
+   * This REPLACES the default stylesheet. To ADD to it - to carry a
+   * theme's variables alongside the default layout, say - use
+   * `extraStyles` instead.
+   */
   styles?: string | undefined;
+  /**
+   * CSS added AFTER the form's own stylesheet.
+   *
+   * This is how a theme reaches a stand-alone form: the theme's
+   * variables are variables, and the stylesheet that USES them is the
+   * form's own. Overriding `styles` would throw the layout away and
+   * leave an unstyled form, which is the defect this option exists to
+   * prevent.
+   */
+  extraStyles?: string | undefined;
 }
 
 /**
@@ -122,7 +141,9 @@ export function buildStandaloneDocument(options: StandaloneExportOptions): strin
   // making it inert to the HTML parser.
   const runtime = escapeScript(options.runtime);
 
-  const styles = options.styles ?? DEFAULT_STANDALONE_STYLES;
+  const styles = [options.styles ?? DEFAULT_STANDALONE_STYLES, options.extraStyles]
+    .filter((part): part is string => typeof part === 'string' && part.length > 0)
+    .join('\n');
 
   return `<!doctype html>
 <html lang="${escapeHtml(lang)}">

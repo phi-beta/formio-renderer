@@ -1103,28 +1103,135 @@ document.
 *Fixed*: a choice group's label is its legend alone. The legend now
 carries the required marker, which the outer label used to carry.
 
+## Finding 37 - A newly shipped sample never reached a browser that had already used the studio
+
+**Reported by the author:** *"I don't see the new form in the studio."*
+
+The CitizenOne wizard was in the seed, and the seed ran. But
+`createSeededStore` returned early on a **localStorage marker** it had
+written on the first run, so a browser that had already opened the
+studio never saw the wizard again. The sample was added; the browser
+had no way of knowing.
+
+Measured, in a browser that had already run the studio: **4 forms**.
+A fresh browser: **5**.
+
+*Fixed*: the seeding is **additive and idempotent PER SAMPLE**. Each
+sample carries its own marker - `formio-renderer.forms.localStorage.seeded.sample-<id>` -
+and only the samples a browser has not seen are added. A form the
+person **deleted on purpose** stays deleted, because its marker is
+still there.
+
+A store with no marker capability cannot tell "deleted" from "never
+seen", so in that case **nothing** is added. That preserves the
+existing behaviour - a registry holding the person's own forms is not
+seeded over.
+
+## Finding 38 - The New form button scrolled behind the header
+
+The same report carried a second defect. The **New form** button was
+present, but after a form was selected it could not be clicked.
+
+`FormList` returns a **fragment**, so the button is a direct child of
+the sidebar's `<nav>` - which is a scroll container. The form list is
+**885 px** in an **876 px** box, so selecting a form scrolled the nav by
+**67 px**, carrying the button **50 px above** the nav's top edge and
+**behind the header**.
+
+| | Before | After |
+|---|---|---|
+| button's y | **64** (behind the header) | **131** |
+| what `elementFromPoint` hits | `fx-studio__subtitle` | the button itself |
+
+*Fixed*: the sidebar becomes a **flex column**. The button is pinned
+above the list, and only the `<ul>` scrolls. The offset comes from the
+scroll, not from negative positioning - a static element cannot sit
+above its own container.
+
+**The lesson.** *`elementFromPoint` is the oracle for "can a person
+actually click this".* The button was present, visible to a
+screenshot's eye, and in the DOM. Only a hit-test at its coordinates
+showed that something else was on top of it.
+
+## Finding 39 - A stand-alone form could not be taken away
+
+**Reported by the author:** *"now that I have the new form I'd like to
+have it published as a stand-alone html form. I'd also like to see a
+way to do this in the studio."*
+
+The project already had a standalone exporter - a **CLI script** -
+and a studio with no way to reach it. The published form and the
+stand-alone form are different things and the difference matters:
+
+| | Published form | Stand-alone form |
+|---|---|---|
+| carries a runtime | no | **yes** |
+| needs the service | **yes** | no |
+| works with no network | no | **yes** |
+| collects the answers by | POSTing to the service | **saving a file** |
+
+*Fixed*: a **Stand-alone file** section in the Publish panel. The
+author chooses where the answers go - **save as a file** (the default,
+and the only option that works offline), **send to a URL**, or
+**discard them** - and downloads one HTML file carrying the schema, the
+template, the styles and the runtime.
+
+The runtime is bundled into the studio as a **virtual module**, so the
+dev server and the built studio behave identically and the file is
+produced in the browser.
+
+### The two defects the first attempt shipped
+
+**The theme replaced the stylesheet.** The `styles` option of the
+export **replaces** the document's own stylesheet, so passing the
+theme's variables left a form with **variables and no rules** - the
+file rendered as bare HTML. The export now takes `extraStyles`, which
+is **added after** the form's own stylesheet.
+
+**A checkbox group was collected as a boolean.** A `selectboxes`
+component is ONE field made of several checkboxes. Its value is the
+**list** of the options that were ticked. The runtime read one box at
+a time and stored `element.checked`, so a ticked group became `true`
+instead of `['nist']` - a value the form's own validation cannot
+accept and no one downstream can read. The runtime now reads the
+group, and the field's type comes from the wrapper's `data-fx-type`
+rather than from the DOM's shape.
+
+*Fixed*: both.
+
 ---
 
-## Where it ended up (Phase 10)
+## Where it ended up (Phase 11)
 
 | | |
 |---|---|
-| Sample forms | **5** (was 4) - the CitizenOne onboarding wizard is the fifth |
+| Sample forms | **5** - the CitizenOne onboarding wizard is the fifth, and it now reaches every browser |
 | Wizard pages | **7**, each rendering its own fields |
 | Published wizard | **7 sections, 42 slots, 25 fields, 57 radios, 0 console errors** |
 | Page headings | **7 distinct `<h1>`**, one per page, no duplicates |
 | New-form path | a button at the head of the form list; the paste editor creates the form |
-| Suite | **771 pass / 1 skipped** (was 761) |
-| Aggregate gate | **16/16** (was 15) |
+| New-form button | pinned above the scrolling list; **clickable after a form is selected** |
+| Stand-alone file | **one HTML file**, no external references, works from `file://` |
+| Suite | **778 pass / 1 skipped** (was 771) |
+| Aggregate gate | **17/17** (was 16) |
 | Accessibility | **10/10** |
 
-**The new gate**, `scripts/studio-new-form.py` (17 checks), proves that
+**The new gate**, `scripts/studio-new-form.py` (19 checks), proves that
 the New form button reaches the empty editor, that the wizard renders
 its fields, that the published wizard has one section per page and one
-slot per field, that each page carries its own title, and that a choice
-group asks its question once.
+slot per field, that each page carries its own title, that a choice
+group asks its question once, that the button stays **clickable** after
+a form is selected, and that an **existing** browser picks up a newly
+shipped sample.
 
-**Five mutations**, each of which turns the suite or the gate red:
+**The stand-alone gate**, `scripts/studio-standalone-export.py` (26
+checks), proves that the studio offers the export, that the file it
+produces carries **no external reference at all**, that it is **styled**
+and not merely variable-bearing, that it opens from `file://` and moves
+between the wizard's pages, and that a checkbox group is collected as a
+**list** rather than a boolean.
+
+**Seven mutations**, each of which turns the suite or the gate red:
 
 | Mutation | Result |
 |---|---|
@@ -1133,6 +1240,9 @@ group asks its question once.
 | M3 - the New form button is removed | **5 failures** |
 | M4 - the duplicate group label is restored | the question appears **twice** |
 | M5 - the wizard page title reverts to the form title | the heading is the **form's** name |
+| M6 - the sidebar stops being a flex column | the button is at **y=64**, under the header |
+| M7 - the theme replaces the stylesheet | the file has **variables and no rules** |
+| M8 - a checkbox group is read one box at a time | the group is **`false`**, not a list |
 
 **The lesson.** *A sample that exercises one shape cannot find a bug in
 another shape.* Every sample in the studio was a single-page form, and

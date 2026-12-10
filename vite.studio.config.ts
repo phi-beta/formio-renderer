@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
+import { standaloneRuntimePlugin } from './vite.standalone-runtime.js';
+
 /**
  * The studio's build.
  *
@@ -20,6 +22,7 @@ import { resolve } from 'node:path';
 export default defineConfig({
   root: resolve(process.cwd()),
   base: './',
+  plugins: [standaloneRuntimePlugin()],
   build: {
     outDir: 'dist/studio',
     emptyOutDir: true,

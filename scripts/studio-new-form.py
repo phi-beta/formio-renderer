@@ -93,6 +93,54 @@ with sync_playwright() as pw:
     real = [e for e in errs if "favicon" not in e.lower()]
     check(not real, "no console errors", "; ".join(real[:3]))
 
+    # 9. THE BUTTON IS REACHABLE WITH A FORM SELECTED.
+    #
+    # The button was the list's FIRST CHILD, so it scrolled WITH the
+    # list. The sidebar is a scroll container, and selecting a form
+    # scrolled it down - which carried the button up behind the page
+    # header. Playwright still called it "visible" (it had a box); a
+    # person could not see it or click it.
+    #
+    # So the check is not "is it visible" - it is "is the button the
+    # thing painted at the button's own coordinates".
+    btn = pg.locator("button", has_text="New form").first
+    box = btn.bounding_box()
+    hit = pg.evaluate(
+        "([x, y]) => { const e = document.elementFromPoint(x, y);"
+        " return e ? e.tagName + '|' + e.className : 'none'; }",
+        [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2],
+    ) if box else "no-box"
+    check("fx-form-list__new" in hit,
+          "the New form button is the topmost thing at its own coordinates",
+          "hit=%s box=%r" % (hit, box))
+
+    # 10. A SAMPLE THAT SHIPPED LATER REACHES AN EXISTING BROWSER.
+    #
+    # The seeding was once-only, guarded by a marker, so a sample
+    # that shipped in a later release never reached anyone who had
+    # already opened the studio. The CitizenOne wizard was in the
+    # code and invisible in every browser that had been here before.
+    #
+    # The check drops the wizard from the registry AND its marker -
+    # the state of a browser that was here before the wizard shipped -
+    # and requires it to come back on reload.
+    page_ctx = pg.context
+    page_ctx.clear_cookies()
+    pg.evaluate(
+        """() => {
+          const reg = JSON.parse(localStorage.getItem('formio-renderer.forms') || '{}');
+          reg.forms = (reg.forms || []).filter(f => !f.id.includes('citizenone'));
+          localStorage.setItem('formio-renderer.forms', JSON.stringify(reg));
+          localStorage.removeItem(
+            'formio-renderer.forms.localStorage.seeded.sample-citizenone-onboarding-wizard');
+        }"""
+    )
+    pg.reload(wait_until="networkidle")
+    pg.wait_for_timeout(2000)
+    arrived = pg.locator("button.fx-form-list__button", has_text="CitizenOne").count()
+    check(arrived > 0, "a sample that shipped later reaches an existing browser",
+          "wizard buttons=%d" % arrived)
+
     # The published document. A wizard publishes ONE section per page,
     # each with the page's own title, and every question appears once.
     published = pg.evaluate(PUBLISHED_PROBE)

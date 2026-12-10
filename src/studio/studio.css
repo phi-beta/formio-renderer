@@ -609,8 +609,32 @@
   the sidebar scrolls inside its own pane, so sticky would pin it to a
   container that never scrolls - it is dropped.
 */
+/*
+  THE SIDEBAR.
+
+  It is a column with two parts: the NEW-FORM BUTTON, which is
+  pinned, and the LIST, which scrolls. The button used to be the
+  list's first child, so it scrolled WITH the list - and because
+  the sidebar is a scroll container that was scrolled down to keep
+  a selected form in view, the button ended up behind the page
+  header. Playwright still called it "visible" (it had a box, it was
+  in the viewport); a person could not see or click it.
+
+  The button is now a flex child that does not shrink, and the list
+  is the only thing that scrolls.
+*/
 .fx-studio__sidebar {
   position: static;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fx-studio__sidebar > .fx-form-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .fx-studio__empty {
@@ -2024,6 +2048,28 @@
   border: 1px solid var(--fx-border-subtle, #e4e8ee);
   border-radius: var(--fx-radius-sm, 4px);
   background: #ffffff;
+}
+
+/* ------------------------------------------------------- the stand-alone file */
+
+/*
+ * The stand-alone export sits BELOW the publish controls, separated
+ * by a rule, because it is a different thing from publishing.
+ *
+ * Publishing puts the form on the service. Taking the file away
+ * gives the author the form itself - to email, to archive, to open
+ * with no network. Two actions, two sections.
+ */
+.fx-standalone-export {
+  margin-top: var(--fx-space-4, 16px);
+  padding-top: var(--fx-space-3, 12px);
+  border-top: 1px solid var(--fx-border-subtle, #e4e8ee);
+}
+
+.fx-standalone-export__heading {
+  margin: 0 0 var(--fx-space-2, 8px);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 /* ------------------------------------------------------------ survey and signature */

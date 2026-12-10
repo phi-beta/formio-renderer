@@ -184,6 +184,7 @@ def main() -> int:
                     ("scripts/studio-catalogue-contrast.py", "the catalogue-contrast gate"),
                     ("scripts/studio-layout-preview.py", "the layout-preview gate"),
                     ("scripts/studio-new-form.py", "the new-form gate"),
+                    ("scripts/studio-standalone-export.py", "the stand-alone-export gate"),
                 ]
                 for rel, label in gates:
                     p = ROOT / rel

@@ -409,7 +409,14 @@ body {
  * The order matters: both blocks are `:root`, so the later one wins on
  * equal specificity.
  */
-function themeCss(theme: ThemeTokens | undefined): string {
+/**
+ * The CSS custom properties a document carries.
+ *
+ * Exported so that a STAND-ALONE document writes the SAME variable
+ * names as a published one. A consumer that styles one styles the
+ * other, and the two documents do not drift apart.
+ */
+export function themeCss(theme: ThemeTokens | undefined): string {
   const defaults = (NEUTRAL as unknown as Record<string, unknown>);
   const lines: string[] = [];
   // The CSS variable names come from the theme module's own map, so a

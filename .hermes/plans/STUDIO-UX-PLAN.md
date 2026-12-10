@@ -50,6 +50,7 @@ else is about hierarchy, feedback, and one missing guard.
 | 9c | The catalogue's button contrast | **done** | `1f27948` |
 | 9d | The Layout tab's page-layout preview | **done** | see the commit |
 | 10 | New forms, and a wizard that renders | **done** | see the commit |
+| 11 | The new form reaches every browser, and it can be taken away | **done** | see the commit |
 
 ---
 

@@ -179,35 +179,130 @@ export function createSeededStore(inner: FormStore): FormStore {
     async load(): Promise<FormRegistry> {
       const registry = await inner.load();
 
-      // Already seeded: the samples are the person's now, and any
-      // change they made to them stands.
-      if (withMarker.marker) {
-        try {
-          if (await withMarker.marker(markerKey)) return registry;
-        } catch {
-          // A store that cannot read its marker is treated as not
-          // seeded, which re-seeds an empty registry - the safe
-          // direction.
-        }
+      /*
+        A sample that has NEVER been here is ADDED, even when the
+        store says we have seeded before.
+
+        The seeded marker alone cannot distinguish "this person
+        deleted the samples on purpose" from "this sample shipped
+        after they first opened the studio". Treating the two the
+        same way means a sample that ships in a later release NEVER
+        reaches anyone who opened the studio before it - which is
+        exactly what happened to the CitizenOne wizard: it was in the
+        code, and invisible in every browser that had been to the
+        studio.
+
+        So the marker is kept PER SAMPLE. A sample that has been
+        seeded before and is now absent was deleted on purpose, and
+        stays deleted. A sample with no marker has never been here,
+        so it is new to this person and is added.
+
+        A store that cannot carry markers cannot make that
+        distinction at all, so it keeps the old rule: a registry
+        with the person's own forms in it is left alone. Only the
+        localStorage store - the one the studio actually uses - can
+        carry the markers, so only it gets new samples later.
+      */
+      const absent = SAMPLE_FORMS.filter(
+        (sample) => !registry.forms.some((form) => form.id === sampleId(sample.name)),
+      );
+
+      if (absent.length === 0) {
+        // Everything we ship is already here. The samples are the
+        // person's now, and any change they made to them stands.
+        return registry;
       }
 
-      // The person has their own forms. The samples are not ours to
-      // add, but the registry has been populated, so the marker is
-      // written to stop a later reload seeding over them.
-      if (registry.forms.length > 0) {
+      // The registry is empty: this is a first run, and the samples
+      // are the whole of it.
+      if (registry.forms.length === 0) {
+        const seeded = seededRegistry();
+        await inner.save(seeded);
+        await writeMarker(withMarker, markerKey);
+        for (const sample of SAMPLE_FORMS) {
+          await writeMarker(withMarker, sampleMarkerKey(markerKey, sampleId(sample.name)));
+        }
+        return seeded;
+      }
+
+      // The person has their own forms. A sample may still be new
+      // to them - but only a store that can remember which samples
+      // they have already seen can tell us.
+      const unseen = await unseenSamples(withMarker, registry, markerKey);
+      if (unseen.length === 0) {
         await writeMarker(withMarker, markerKey);
         return registry;
       }
 
       const seeded = seededRegistry();
-      await inner.save(seeded);
+      const additions = seeded.forms.filter(
+        (form) => unseen.some((sample) => sampleId(sample.name) === form.id),
+      );
+      const next: FormRegistry = {
+        ...registry,
+        forms: [...registry.forms, ...additions],
+      };
+      await inner.save(next);
       await writeMarker(withMarker, markerKey);
-      return seeded;
+      for (const sample of unseen) {
+        await writeMarker(withMarker, sampleMarkerKey(markerKey, sampleId(sample.name)));
+      }
+      return next;
     },
     async save(registry: FormRegistry): Promise<void> {
       await inner.save(registry);
     },
   };
+}
+
+/**
+ * The marker key for ONE sample.
+ *
+ * The samples are tracked individually so that "this person deleted
+ * the CitizenOne wizard on purpose" is distinguishable from "the
+ * CitizenOne wizard shipped after they first opened the studio".
+ */
+function sampleMarkerKey(seedKey: string, id: string): string {
+  return `${seedKey}.${id}`;
+}
+
+/**
+ * The samples this person has never been shown.
+ *
+ * A sample is unseen when it is not in the registry AND the store
+ * carries no per-sample marker for it. A store that cannot carry
+ * markers at all is treated as showing every sample - the same
+ * behaviour as a first run, which is the safe direction: an extra
+ * sample is visible, a deleted one is not resurrected.
+ */
+async function unseenSamples(
+  store: FormStore & { marker?: (key: string) => Promise<boolean> },
+  registry: FormRegistry,
+  seedKey: string,
+): Promise<SampleForm[]> {
+  /*
+    A store that CANNOT carry markers cannot tell "deleted on
+    purpose" from "never seen". So it cannot safely add a sample to
+    a registry that already has the person's own forms in it, and
+    we add nothing. A store that CAN carry markers is the only kind
+    that gets new samples later - which is the localStorage store
+    the studio uses.
+  */
+  if (!store.marker) return [];
+
+  const unseen: SampleForm[] = [];
+  for (const sample of SAMPLE_FORMS) {
+    const id = sampleId(sample.name);
+    if (registry.forms.some((form) => form.id === id)) continue;
+    try {
+      if (await store.marker(sampleMarkerKey(seedKey, id))) continue;
+    } catch {
+      // A store that cannot read its marker is treated as not
+      // having seen the sample, so the sample is added.
+    }
+    unseen.push(sample);
+  }
+  return unseen;
 }
 
 /** Writes the "has been seeded" marker, if the store can carry one. */
