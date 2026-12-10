@@ -19,6 +19,7 @@ export {
   type DiscardChangesDialogProps,
 } from './DiscardChangesDialog.js';
 export { PreviewPane, type PreviewPaneProps } from './PreviewPane.js';
+export { StudioGroup, type StudioGroupLevel, type StudioGroupProps } from './StudioGroup.js';
 export {
   LastSavedLabel,
   SaveStateView,

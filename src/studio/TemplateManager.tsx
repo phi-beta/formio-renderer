@@ -61,9 +61,16 @@ export function TemplateManager({
   };
 
   return (
-    <section className="fx-template-manager" aria-label="Templates">
+    <section className="fx-template-manager" aria-label="Template library">
       <div className="fx-template-manager__head">
-        <h3 className="fx-template-manager__title">Templates</h3>
+        {/*
+          The "Templates" heading is NOT here any more.
+
+          The manager is now inside a "Templates" group, and two
+          headings saying the same thing one under the other is
+          noise, not hierarchy. The group owns the heading; this
+          panel keeps the button that belongs beside it.
+        */}
         <button
           type="button"
           className="fx-button fx-button--secondary fx-button--small"

@@ -38,6 +38,7 @@ import { NewTemplateDialog } from './NewTemplateDialog.js';
 import { PageTemplateEditor } from './PageTemplateEditor.js';
 import { PublishPanel } from './PublishPanel.js';
 import { PreviewPane } from './PreviewPane.js';
+import { StudioGroup } from './StudioGroup.js';
 import type { FormDefinition } from '../core/registry/registry.js';
 import type { FormStore } from '../core/registry/store.js';
 import type { TemplateStore } from '../core/registry/template-store.js';
@@ -350,11 +351,28 @@ export function FormStudio({
   return (
     <div className={`fx-studio${className ? ` ${className}` : ''}`}>
       <header className="fx-studio__header">
-        <h1 className="fx-studio__title">Form studio</h1>
+        {/*
+          THE STUDIO'S TITLE IS THE FORM'S NAME, WHEN THERE IS ONE.
+
+          It used to always be "Form studio", and the form being edited
+          had its name as an h2 at the very BOTTOM of the right column
+          - 5,600 px down, under 3,190 px of theme catalogue. A
+          screen-reader person navigating by heading reached the
+          studio's chrome long before they reached the form they were
+          editing, and a person who could see the page had no idea
+          which form they were in until they scrolled to the bottom.
+
+          So the h1 is the form's name when a form is selected, and
+          the app's name becomes the subtitle. The document outline
+          then starts with the thing the document is about.
+        */}
+        <h1 className="fx-studio__title">{selected ? selected.name : 'Form studio'}</h1>
         <p className="fx-studio__subtitle">
           {registry.forms.length === 0
             ? 'No forms yet. Author one with the panel on the right.'
-            : `${registry.forms.length} form${registry.forms.length === 1 ? '' : 's'} in ${registry.registry.name}.`}
+            : selected
+              ? `Form studio \u00b7 ${registry.forms.length} form${registry.forms.length === 1 ? '' : 's'} in ${registry.registry.name}.`
+              : `${registry.forms.length} form${registry.forms.length === 1 ? '' : 's'} in ${registry.registry.name}.`}
         </p>
         {registry.error ? (
           <p className="fx-studio__error" role="alert">
@@ -472,90 +490,155 @@ export function FormStudio({
           The DOM structure and the grid have to agree, and the grid is
           the one that was designed for the layout.
         */}
-        <aside className="fx-studio__aside">
-          <div className="fx-studio__aside-head">
-            <h2 className="fx-studio__aside-title">Presentation</h2>
-            <button
-              type="button"
-              className="fx-disclosure"
-              aria-expanded={previewOpen}
-              aria-controls="fx-studio-preview"
-              onClick={() => setPreviewOpen((open) => !open)}
-            >
-              {previewOpen ? 'Hide preview' : 'Show preview'}
-            </button>
-          </div>
+        {/*
+          THE RIGHT COLUMN.
+
+          It used to be five unrelated things stacked under one
+          heading - "Presentation" - which named one of the five
+          rather than the group. And the thing that shows you what
+          you are making was LAST, so you scrolled past 3,190 px of
+          theme catalogue to see it.
+
+          It is now three named groups plus the preview at the top,
+          and the outline describes the column's actual shape:
+          Preview, Theme, Layout, Publish, Templates.
+
+          The preview is FIRST because it is the answer to "what am I
+          making". The catalogue is second because it is where most
+          themes live. Everything else follows.
+
+          The heading levels are h2 for the column's groups and h3 for
+          the things inside them, which is what makes "Publish" a PEER
+          of "Page template" rather than a child of it. It used to be
+          an h4 under the page template, so the outline claimed
+          publishing was a sub-topic of the page template.
+        */}
+        <aside className="fx-studio__aside" aria-label="Form presentation">
+          {/*
+            THE PREVIEW, AT THE TOP.
+
+            The live preview is the thing that shows you what you are
+            making. It was the LAST thing in the column, 5,600 px below
+            the top, so seeing the effect of an edit meant scrolling
+            past everything else.
+          */}
+          <StudioGroup
+            title="Preview"
+            level={2}
+            aside={
+              <button
+                type="button"
+                className="fx-disclosure"
+                aria-expanded={previewOpen}
+                aria-controls="fx-studio-preview"
+                onClick={() => setPreviewOpen((open) => !open)}
+              >
+                {previewOpen ? 'Hide' : 'Show'}
+              </button>
+            }
+          >
+            <div id="fx-studio-preview" hidden={!previewOpen}>
+              {selected ? (
+                <PreviewPane
+                  form={selected}
+                  templates={availableTemplates}
+                  {...(onSubmit ? { onSubmit: (data: Record<string, unknown>) => onSubmit(selected, data) } : {})}
+                />
+              ) : (
+                <p className="fx-studio__empty">Save a form to see its preview.</p>
+              )}
+            </div>
+          </StudioGroup>
 
           {selected ? (
             <>
               {/*
-                The catalogue comes first because it is where most
-                themes live - 51 themes in two brands, three modes each.
-                The picker below is for templates the USER has made,
-                which are a different kind of thing: a catalogue theme
-                is a brand's colour scheme, a user template is a
-                starting point they have adjusted.
-              */}
-              <CataloguePicker
-                form={selected}
-                brand={catalogueBrand}
-                onBrandChange={setCatalogueBrand}
-                mode={catalogueMode}
-                onModeChange={setCatalogueMode}
-                onChange={(templateId) => {
-                  void registry.update(selected.id, { templateId });
-                }}
-              />
+                THE THEME.
 
-              <TemplatePicker
-                form={selected}
-                templates={availableTemplates}
-                onChange={(templateId) => {
-                  void registry.update(selected.id, { templateId });
-                }}
-              />
+                The catalogue comes first within this group because it
+                is where most themes live - 51 themes in two brands,
+                three modes each. The picker below is for templates the
+                USER has made, which are a different kind of thing: a
+                catalogue theme is a brand's colour scheme, a user
+                template is a starting point they have adjusted.
+
+                Phase 4 gives the catalogue a search box and collapses
+                the families; that is why the catalogue is its own
+                group rather than sharing one with the picker.
+              */}
+              <StudioGroup title="Theme" level={2}>
+                <CataloguePicker
+                  form={selected}
+                  brand={catalogueBrand}
+                  onBrandChange={setCatalogueBrand}
+                  mode={catalogueMode}
+                  onModeChange={setCatalogueMode}
+                  onChange={(templateId) => {
+                    void registry.update(selected.id, { templateId });
+                  }}
+                />
+
+                <TemplatePicker
+                  form={selected}
+                  templates={availableTemplates}
+                  onChange={(templateId) => {
+                    void registry.update(selected.id, { templateId });
+                  }}
+                />
+              </StudioGroup>
 
               {/*
+                THE LAYOUT.
+
                 The page template is a DIFFERENT thing from the visual
                 template: it lays out the page around the form rather
                 than choosing the design tokens. It lives in the
                 studio's aside because it is authoring chrome - a
                 published form carries neither.
               */}
-              <PageTemplateEditor
-                form={selected}
-                onChange={(pageTemplate) => {
-                  void registry.update(selected.id, { pageTemplate });
-                }}
-              />
+              <StudioGroup title="Layout" level={2}>
+                <PageTemplateEditor
+                  form={selected}
+                  onChange={(pageTemplate) => {
+                    void registry.update(selected.id, { pageTemplate });
+                  }}
+                />
+              </StudioGroup>
 
               {/*
                 PUBLISHING. A published form is a static document, and
                 this panel says where it will live. The document is
                 produced by the same `publishDocument` the command
                 line uses, so the two are the same bytes.
+
+                The panel's own heading is an h3, so "Publish" is a
+                PEER of "Page template" and "Preview" rather than a
+                child of one of them. Phase 6 moves the two operator
+                tokens out of here into their own "Service" group.
               */}
-              <PublishPanel
-                form={selected}
-                template={availableTemplates.find(
-                  (candidate) => candidate.id === selected.templateId,
-                )}
-                pageTemplates={PAGE_TEMPLATES}
-                pageTemplateId={selected.pageTemplate}
-                onPageTemplateChange={(pageTemplate) => {
-                  void registry.update(selected.id, { pageTemplate });
-                }}
-                baseUrl={serviceUrl}
-                serviceToken={serviceToken}
-                onServiceTokenChange={setServiceToken}
-                formToken={formToken}
-                onFormTokenChange={setFormToken}
-              />
+              <StudioGroup title="Publish" level={2}>
+                <PublishPanel
+                  form={selected}
+                  template={availableTemplates.find(
+                    (candidate) => candidate.id === selected.templateId,
+                  )}
+                  pageTemplates={PAGE_TEMPLATES}
+                  pageTemplateId={selected.pageTemplate}
+                  onPageTemplateChange={(pageTemplate) => {
+                    void registry.update(selected.id, { pageTemplate });
+                  }}
+                  baseUrl={serviceUrl}
+                  serviceToken={serviceToken}
+                  onServiceTokenChange={setServiceToken}
+                  formToken={formToken}
+                  onFormTokenChange={setFormToken}
+                />
+              </StudioGroup>
             </>
           ) : null}
 
           {/*
-            The template MANAGER, above the picker.
+            THE TEMPLATE MANAGER.
 
             The picker answers "which template does this form use?". The
             manager answers "what templates exist, and what can I do to
@@ -564,31 +647,21 @@ export function FormStudio({
             form is selected, because managing templates does not
             require a form.
           */}
-          <TemplateManager
-            templates={templateRegistry.templates}
-            onRename={(id, name) => {
-              void templateRegistry.update(id, { name });
-            }}
-            onDuplicate={(id) => {
-              void templateRegistry.duplicate(id);
-            }}
-            onDelete={(id) => {
-              void templateRegistry.remove(id);
-            }}
-            onCreate={() => setCreatingTemplate(true)}
-          />
-
-          <div id="fx-studio-preview" hidden={!previewOpen}>
-            {selected ? (
-              <PreviewPane
-                form={selected}
-                templates={availableTemplates}
-                {...(onSubmit ? { onSubmit: (data: Record<string, unknown>) => onSubmit(selected, data) } : {})}
-              />
-            ) : (
-              <p className="fx-studio__empty">Save a form to see its preview.</p>
-            )}
-          </div>
+          <StudioGroup title="Templates" level={2}>
+            <TemplateManager
+              templates={templateRegistry.templates}
+              onRename={(id, name) => {
+                void templateRegistry.update(id, { name });
+              }}
+              onDuplicate={(id) => {
+                void templateRegistry.duplicate(id);
+              }}
+              onDelete={(id) => {
+                void templateRegistry.remove(id);
+              }}
+              onCreate={() => setCreatingTemplate(true)}
+            />
+          </StudioGroup>
         </aside>
       </div>
 

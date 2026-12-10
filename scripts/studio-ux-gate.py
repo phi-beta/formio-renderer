@@ -173,6 +173,7 @@ def main() -> int:
                 gates = [
                     ("scripts/studio-data-loss.py", "the data-loss gate"),
                     ("scripts/studio-save-state.py", "the save-state gate"),
+                    ("scripts/studio-column-shape.py", "the column-shape gate"),
                 ]
                 for rel, label in gates:
                     p = ROOT / rel

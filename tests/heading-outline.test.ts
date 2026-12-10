@@ -87,12 +87,20 @@ describe('the headings in the studio', () => {
     expect(source).toMatch(/<h1\b/);
   });
 
-  it('the aside heading is an h2', () => {
+  it('the right column is made of groups, and each group is headed', () => {
+    // The column's headings live in StudioGroup, not in FormStudio,
+    // because every group is the same component. The studio's own
+    // source no longer carries an h2 of its own.
+    const group = readFileSync(join(SRC, 'studio', 'StudioGroup.tsx'), 'utf8');
+    expect(group).toMatch(/<h2\b/);
+    expect(group).toMatch(/<h3\b/);
+
+    // And the studio's own source uses the group component.
     const source = readFileSync(join(SRC, 'studio', 'FormStudio.tsx'), 'utf8');
-    expect(source).toMatch(/<h2\b/);
+    expect(source).toMatch(/<StudioGroup\b/);
   });
 
-  it('the catalogue family titles are an h3 - they sit under the aside h2', () => {
+  it('the catalogue family titles are an h3 - they sit under the group h2', () => {
     const source = readFileSync(join(SRC, 'studio', 'CataloguePicker.tsx'), 'utf8');
     expect(source).toMatch(/<h3 className="fx-catalogue-family-title"/);
     expect(source).not.toMatch(/<h4 className="fx-catalogue-family-title"/);

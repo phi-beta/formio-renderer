@@ -91,7 +91,26 @@ export function PageTemplateEditor({
 
   return (
     <section className="fx-page-template" aria-label="Page template">
-      <h3 className="fx-page-template__title">Page template</h3>
+      {/*
+        The heading is NOT here any more.
+
+        The editor now sits inside a "Layout" group, and the group
+        owns the heading. A "Page template" heading underneath a
+        "Layout" heading is the outline describing two levels of
+        nesting that does not exist.
+
+        The PREVIEW heading below stays - that one is a real
+        sub-part of the page template, and it is what a person needs
+        to see to know which of the two parts of the panel they are
+        looking at.
+
+        It says "Page preview" rather than "Preview" because the
+        column's top group is called "Preview" - the live preview of
+        the form - and two headings in the same column saying
+        "Preview" is exactly the ambiguity this phase is removing.
+        This one is the preview of the PAGE TEMPLATE, which is a
+        different thing.
+      */}
 
       <fieldset className="fx-fieldset">
         <legend className="fx-legend">Starting point</legend>
@@ -169,7 +188,7 @@ export function PageTemplateEditor({
       ) : null}
 
       <div className="fx-page-template__preview">
-        <h4 className="fx-page-template__preview-title">Preview</h4>
+        <h3 className="fx-page-template__preview-title">Page preview</h3>
         {/*
           The preview renders in a SANDBOXED IFRAME, not inline.
 

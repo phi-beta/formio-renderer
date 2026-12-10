@@ -533,6 +533,55 @@
   color: #59616e;
 }
 
+/*
+  A titled group in the right column.
+
+  The column used to stack five unrelated things with no hierarchy.
+  Each group is now a section with a heading, so the outline
+  describes the column's shape and a person can see where one thing
+  ends and the next begins.
+
+  The groups are separated by a rule rather than by a lot of space:
+  the column is 6,142 px tall already, and the catalogue is 3,190 px
+  of it. Space is not the scarce resource - clarity is.
+*/
+.fx-studio-group {
+  padding: 14px 0 18px 0;
+  border-top: 1px solid #e3e7ed;
+}
+
+.fx-studio-group:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.fx-studio-group__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.fx-studio-group__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.fx-studio-group__description {
+  margin: 0 0 10px 0;
+  font-size: 0.8125rem;
+  color: #59616e;
+}
+
+.fx-studio-group__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .fx-studio__aside-title {
   margin: 0;
   font-size: 0.9375rem;

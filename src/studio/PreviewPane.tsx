@@ -37,16 +37,24 @@ export function PreviewPane({ form, templates, onSubmit }: PreviewPaneProps): Re
   return (
     <div className="fx-preview">
       {/*
-        The form's name, as an h2.
+        There is NO heading here, and that is the point.
 
-        The renderer would have rendered it as an h1, but the studio's
-        own title is already an h1 and this preview is a child of the
-        studio's chrome - a second h1 on the page is a document
-        outline that lies about the structure. The name still belongs
-        on screen, because a person looking at the preview needs to
-        know which form they are looking at.
+        The studio's own h1 is the form's name now - the form being
+        edited IS the document. The preview group is headed "Preview",
+        and the preview shows that form. So a heading repeating the
+        name would say the same thing twice, in two places, for a
+        person who did not ask for it.
+
+        It used to be an h2 here, which was right at the time: the
+        preview was the last thing in the column and the studio's
+        title was the app's name, so the name had to be here for a
+        person looking at the preview to know which form it was.
+        Now that the h1 carries the name, this heading has nothing
+        left to say.
+
+        The renderer's own title is suppressed for the same reason -
+        it would be a THIRD copy of the name, and a second h1.
       */}
-      <h2 className="fx-preview__title">{form.name}</h2>
 
       <FormRenderer
         schema={form.schema}

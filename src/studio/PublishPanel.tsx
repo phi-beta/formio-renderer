@@ -194,7 +194,18 @@ export function PublishPanel({
 
   return (
     <div className="fx-publish">
-      <h4 className="fx-publish__title">Publish</h4>
+      {/*
+        The heading is NOT here any more.
+
+        It used to be an h4 nested under the page template's h3, so
+        the outline claimed that publishing was a SUB-TOPIC of the
+        page template. It is a top-level task.
+
+        It is not an h3 here either, because the panel now sits
+        inside a "Publish" group whose heading says the same thing -
+        two headings saying "Publish" one under the other is noise,
+        not hierarchy. The group owns the heading.
+      */}
 
       <label className="fx-field">
         <span className="fx-label">Form token (optional)</span>
