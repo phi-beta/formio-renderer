@@ -40,7 +40,7 @@ else is about hierarchy, feedback, and one missing guard.
 | 3 | The right column gets a shape | **done** | `67e9945` |
 | 4 | The theme catalogue becomes findable | **done** | `466d53d` |
 | 5 | The editor says what it is | **done** | `96a0363` |
-| 6 | The operator settings move out of the content column | **not started** | — |
+| 6 | The operator settings move out of the content column | **done** | `d4a8ecd` |
 | 7 | Polish | **not started** | — |
 
 ---

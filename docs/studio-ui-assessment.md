@@ -294,7 +294,9 @@ editor's heading stays.
 
 ### 11. MEDIUM — The publish panel's copy is long, and it is the wrong shape
 
-The publish panel is 708 px of prose and form fields. It carries:
+**FIXED in `d4a8ecd`.**
+
+The publish panel was 708 px of prose and form fields. It carried:
 
 - "Form token (optional)" with the placeholder *"leave empty for an open form"*
 - "Service token (optional)" with the placeholder *"the service's own token, if it has one"*
@@ -302,8 +304,28 @@ The publish panel is 708 px of prose and form fields. It carries:
 
 Both tokens are **session-only, for the studio operator's own use** — they are
 not part of the form's content. Burying two operator settings inside the
-"Presentation" column, under prose about publishing, is a structural error, not
-a copy error.
+"Presentation" column, under prose about publishing, was a structural error,
+not a copy error.
+
+**The after-state.** The two fields moved into their own **"Service"** group
+in the studio's aside, after "Publish" — last in the column, because it is the
+group a person uses least: most forms are open, and most services are local
+with no token. They live in `ServiceSettings.tsx`, so the publish panel is now
+about publishing: the slug, the action URL, the publish button, and the
+resulting link.
+
+The hints were rewritten to say what each token **does** rather than what it
+is called: *"Makes this form private: only a submission carrying it is
+accepted"* and *"Lets the studio publish through a service that guards its
+publishing endpoint."*
+
+**The security model is unchanged**, and the tests hold it to that. The
+service token stays session-only (nothing in `src/studio` touches
+`localStorage` or `sessionStorage` at all), travels as the `x-formio-token`
+**header** to the publish endpoint, and never appears in the published
+document. The form token still travels in the published document's **action
+URL** — the one place a static document can carry a value, because a native
+form cannot set a header — and not in its content.
 
 ### 12. MEDIUM — The freeform editor's type dropdown shows raw type names — **FIXED in `96a0363`**
 
