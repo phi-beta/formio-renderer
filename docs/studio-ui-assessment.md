@@ -762,14 +762,66 @@ oetroniq-ux-registry\core\spectrum-default-catalogue.json`),
 not introduced by this renderer — a shared cyan accent lands on a dark
 surface with a white label and nothing checks it.
 
-**Status: recorded, not yet fixed.** The remediation is a decision with a
-boundary: derive a readable on-accent colour locally, when the theme is
-applied, or fix the shared catalogue and regenerate. Fixing the shared
-catalogue is the better long-term answer and reaches every consumer;
-deriving locally is the answer that touches nothing outside this renderer.
-Both are defensible; the choice belongs to the owner of the catalogue, and
-until it is made the honest position is that **146 themes ship a primary
-button that fails AA**.
+**Status: FIXED.** The decision was to derive the label locally, in this
+renderer, when the theme is applied — which touches nothing outside
+this repository and leaves the shared catalogue alone.
+
+The boundary is the point: **the theme's ACCENT is the brand's colour
+and is never touched.** Only the LABEL sitting on it is derived, so
+that it is readable against the accent that was actually chosen. A
+theme that ships a failing pair now renders a readable one, without
+the brand's identity changing.
+
+Measured across the whole catalogue after the change:
+
+> **0 of 306 themes fail** AA on the primary button. The worst is
+> **4.50:1**, which is exactly the threshold. **146 labels were
+> derived**, converging on **5 distinct colours** — so the derivation
+> produces a small, coherent set rather than inventing a colour per
+> theme.
+
+Arctic Dark's button went from **white-on-cyan at 1.81:1** to
+**near-black-on-cyan at 9.85:1**, and its dark field labels now render
+a readable blue-grey rather than cyan.
+
+### How the label is chosen
+
+`src/core/theme/contrast.ts` is the whole of the derivation. It
+computes the WCAG 2.1 relative luminance and contrast ratio, and
+picks:
+
+1. **the theme's own label**, when it is readable;
+2. otherwise, **whichever of the near-black and near-white ends of
+   the range clears the threshold** — and if both clear, the one with
+   the better ratio;
+3. for a **mid-tone accent**, where neither end clears, the label
+   takes the accent's own hue and saturation and is walked along its
+   value axis until it does.
+
+Step 2 is not the obvious rule, and getting it wrong is why the
+first attempt failed. "The opposite end of the accent's lightness" is
+**wrong**: a mid cyan at luminance 0.235 is closer to black than to
+white, and so suggests a dark label — but a dark label reaches 4.83:1
+there while a light one reaches only 3.68:1. Both ends have to be
+**measured**.
+
+The general "text on the accent" token follows the button's label, so
+a piece of accented text elsewhere cannot keep the unreadable value.
+
+### The gate
+
+`scripts/studio-catalogue-contrast.py` measures the catalogue by
+importing the project's **own** modules through its own toolchain, so
+the number comes from the shipped code rather than from a second
+implementation of the maths that could disagree with it. It also
+measures the **live** preview's computed styles.
+
+| Mutation | Checks that went red |
+|---|---|
+| M1 — the derivation is switched off | **2** (146 themes fail again; the live button too) |
+| M2 — the derivation also moves the ACCENT | **3** (including "the accent is never changed") |
+| M3 — the label is derived but the on-accent text is not | **1** ("they agree") |
+
 
 ### Finding 25 — the secondary preview was WIDER than the primary one
 
@@ -803,10 +855,10 @@ promises an action and performs a filter.
 
 ## Where it ended up
 
-**Thirty-one findings. Thirty fixed; one recorded and left open with its
-reason.** The studio was reviewed three times: once for its information
-architecture (findings 1–15), once for its **page** (16–20), and once for
-its **appearance and its centre column** (21–31).
+**Thirty-one findings. Thirty-one fixed.** The studio was reviewed three
+times: once for its information architecture (findings 1–15), once for
+its **page** (16–20), and once for its **appearance and its centre
+column** (21–31).
 
 ### The appearance findings (21–26)
 
@@ -816,7 +868,7 @@ its **appearance and its centre column** (21–31).
 | The Layout page preview | `#f7f8fa` — the light default, always | `#000f20` — the chosen theme |
 | The published document | `#f7f8fa` — the theme was silently dropped | `#000f20` — the theme survives publication |
 | The studio vs the CLI | the same theme published **two different ways** | one resolver; they agree |
-| The primary button | **146 of 306 themes fail WCAG AA** (white-on-cyan = 1.81:1) | **still 146** — see below |
+| The primary button | **146 of 306 themes fail WCAG AA** (white-on-cyan = 1.81:1) | **0 of 306 fail**; the worst is 4.50:1 |
 | The preview hierarchy | the secondary preview **346 px** vs the primary **288 px** | the preview is **920 px**, at the top of the centre column |
 
 ### The centre-column findings (27–31)
@@ -835,61 +887,47 @@ that warns about unsaved work, and the Save button — fell below the
 fold. The preview is capped at 42vh and scrolls internally; the editor
 takes the rest and scrolls internally.
 
-### The one that is not closed
+### The one that was left open, and is now closed
 
-**146 of the 306 catalogue themes fail WCAG AA on their primary button**
-(finding 24). The failure is inherited from the shared catalogue at
-`E:\github\noetroniq-ux-registry`, not introduced here — a shared cyan
-accent lands on a dark surface with a white label and nothing checks it.
+Finding 24 was recorded rather than fixed: **146 of the 306 catalogue
+themes failed WCAG AA on their primary button**, inherited from the
+shared catalogue at `E:\github\noetroniq-ux-registry`.
 
-The remediation is a decision with a boundary: **derive a readable
-on-accent colour locally** when the theme is applied (touches nothing
-outside this renderer), or **fix the shared catalogue and regenerate**
-(reaches every consumer, but edits a repository this one does not own).
-Fixing the shared catalogue is the better long-term answer. Until that is
-decided, the honest position is that **146 themes ship a primary button
-that fails AA**, and the studio will not pretend otherwise by patching one
-of them here.
+The decision was to derive the label **locally**, in this renderer,
+when the theme is applied — the theme's accent is the brand's colour
+and is never touched, and only the label on top of it is derived.
+**0 of 306 themes now fail**, the worst at exactly 4.50:1, and the
+146 derived labels converge on five distinct colours.
+
+The shared catalogue is unchanged. Fixing it there remains the better
+long-term answer for every other consumer of it; this change makes
+*this* renderer correct without assuming that.
 
 ### The verification
 
-**741 tests passed / 1 skipped / 49 files**; typecheck 0; a11y 10/10
-across five surfaces; the aggregate browser gate **13/13** under
+**755 tests passed / 1 skipped / 50 files**; typecheck 0; a11y 10/10
+across five surfaces; the aggregate browser gate **14/14** under
 `cmd.exe` — the harness the goal itself runs.
 
-The new appearance gate is **16 checks**, proven against the defect in
-three directions:
+Three new gates, each proven against the defect it guards:
 
-| Mutation | Checks that went red |
-|---|---|
-| M1 — the Layout preview drops the theme again | **2** |
-| M2 — the publish panel resolves from the user's list only | **2** |
-| M3 — the catalogue picker writes `templateId` again | **5** |
+| Gate | Checks | Mutations that went red |
+|---|---|---|
+| `studio-appearance.py` | 16 | 2, 2, 5 |
+| `studio-centre-column.py` | 22 | 1, 3, 2 |
+| `studio-catalogue-contrast.py` | 8 | 2, 3, 1 |
 
-M1's red is `the layout page preview and the live preview agree --
-live=#000f20 layout=#f7f8fa`; M2's is the same shape for the published
-document. The gate asserts on **computed styles inside the frames**, not
-on the presence of an element, so a surface that merely *exists* cannot
-pass it.
-
-The new centre-column gate is **22 checks**, also proven three ways:
-
-| Mutation | Checks that went red |
-|---|---|
-| M1 — the work column loses its height constraint | **1** (the banner is present but NOT VISIBLE) |
-| M2 — the page preview goes back to the inspector column | **3** |
-| M3 — the preview loses its height cap | **2** |
-
-`tests/studio-appearance.test.ts` adds **9 unit tests** on the resolver
-itself — including the order-independence property and the rule that the
-theme must never change the template's layout options.
-`tests/studio-centre-column.test.ts` adds **7** on the centre column's
-structure.
+The appearance gate asserts on **computed styles inside the frames**,
+not on the presence of an element, so a surface that merely *exists*
+cannot pass it. The contrast gate measures the catalogue by importing
+the project's **own** modules, so the number comes from the shipped
+code rather than from a second implementation of the maths.
 
 ### What did not change
 
 The published end-user surface carries no authoring chrome; the renderer
 and the core still import nothing from `src/studio`; the service token is
-still React-state-only and never reaches the published document; and
-form.io's component `type` values are unchanged — only the visible labels
-were humanised.
+still React-state-only and never reaches the published document; the
+shared catalogue at `E:\github\noetroniq-ux-registry` is untouched; and
+form.io's component `type` values are unchanged — only the visible
+labels were humanised.

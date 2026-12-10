@@ -47,7 +47,7 @@ else is about hierarchy, feedback, and one missing guard.
 | 8 | The page itself | **done** | `157d072` |
 | 9a | The appearance - the theme/template seam | **done** | `eb5ab49` |
 | 9b | The centre pane | **done** | `f31d489` |
-| 9c | The catalogue's button contrast | **pending** | — |
+| 9c | The catalogue's button contrast | **done** | `1f27948` |
 
 ---
 
@@ -825,6 +825,51 @@ a11y 10/10 on five surfaces, no skips · aggregate gate 11/11 under
 
 **No new database**, so no schema change and no backup.
 
+
+
+### 9.9 What 9c shipped — `1f27948`
+
+The catalogue's button contrast. 146 of the shared catalogue's 306
+themes failed WCAG AA on their primary button - the commonest case a
+shared cyan accent on a dark surface with a white label, 1.81:1 where
+AA needs 4.5:1. In the studio that read as a bright cyan Submit
+button with white text on it, and field labels rendered in the accent
+colour.
+
+The decision was to derive the label LOCALLY, in this renderer, when
+the theme is applied. The boundary is the point: the theme's ACCENT
+is the brand's colour and is never touched. Only the LABEL on it is
+derived, so that it is readable against the accent that was actually
+chosen.
+
+Measured across the whole catalogue:
+
+  before   146 of 306 fail AA (worst 1.81:1)
+  after      0 of 306 fail AA (worst 4.50:1)
+  146 labels derived, converging on 5 distinct colours
+
+`src/core/theme/contrast.ts` computes the WCAG 2.1 luminance and
+contrast ratio and picks the theme's own label when it is readable,
+otherwise whichever end of the near-black/near-white range clears the
+threshold - and if both clear, the one with the better ratio. For a
+mid-tone accent, where neither end clears, the label takes the
+accent's own hue and saturation and is walked along its value axis.
+
+That second rule is not the obvious one. "The opposite end of the
+accent's lightness" is WRONG: a mid cyan at luminance 0.235 is closer
+to black than to white and so suggests a dark label - but a dark label
+reaches 4.83:1 there while a light one reaches only 3.68:1. Both ends
+have to be MEASURED.
+
+Gates: `scripts/studio-catalogue-contrast.py` (8 checks), wired into
+the aggregate. It measures the catalogue by importing the project's
+OWN modules, so the number comes from the shipped code rather than
+from a second implementation of the maths. Unit tests:
+`tests/theme-contrast.test.ts` (13).
+
+Mutation proof: M1 the derivation is switched off (2 red), M2 the
+derivation also moves the ACCENT (3 red), M3 the label is derived but
+the on-accent text is not (1 red).
 
 ---
 
