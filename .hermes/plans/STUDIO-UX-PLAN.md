@@ -45,6 +45,9 @@ else is about hierarchy, feedback, and one missing guard.
 | 6 | The operator settings move out of the content column | **done** | `d4a8ecd` |
 | 7 | Polish | **done** | `f3d1858` |
 | 8 | The page itself | **done** | `157d072` |
+| 9a | The appearance - the theme/template seam | **done** | `eb5ab49` |
+| 9b | The centre pane | **pending** | — |
+| 9c | The catalogue's button contrast | **pending** | — |
 
 ---
 
@@ -821,3 +824,211 @@ a11y 10/10 on five surfaces, no skips · aggregate gate 11/11 under
 `cmd.exe` · page-layout gate 32/32.
 
 **No new database**, so no schema change and no backup.
+
+
+---
+
+## Phase 9 — The theme/template seam, and the centre pane
+
+Phase 8 made the page professional. This phase answers the three
+things raised in the second review, plus what the measurements turned up
+alongside them.
+
+### 9.0 The measurements this phase is built on
+
+Measured 2026-12-10 against the built bundle at 1600x1000, plus a
+sweep of the 306-theme catalogue.
+
+| Measure | Value | Reading |
+|---|---|---|
+| Published document's `--fx-background` after a dark catalogue theme | `#f7f8fa` | The published form is **light** while the studio preview is dark |
+| Live preview's `--fx-background` after the same theme | `#000f20` | The studio preview is correct |
+| Layout tab's page-preview iframe `--fx-background` | `#f7f8fa` | The page preview ignores the theme |
+| Theme → template → theme round trip | dark → light → dark | The **theme is destroyed** by picking a template |
+| Primary-button contrast, Arctic Dark | **1.81:1** | Fails WCAG AA (needs 4.5:1) |
+| Catalogue themes failing AA on the primary button | **146 of 306** | 48% of the catalogue |
+| Upstream `noetroniq-ux-registry` themes failing the same test | 68 of 102 | The failure is **inherited**, not introduced here |
+| Centre pane: editor / preview | 616 px / 288 px | The preview is **32%** of the focal area |
+| Centre pane: mode strip | 920 x 38 px | Three modes, one of which is the common case |
+| Freeform panel height | 920 px | The tallest mode; the other two are 579 and 318 |
+
+### 9.1 Finding 21 — theme and template write the SAME field
+
+`CataloguePicker` and `TemplatePicker` both call
+`registry.update(selected.id, { templateId })`. `FormDefinition` has one
+`templateId`, so the theme picker and the template picker are two
+writers of one value, and the last click wins.
+
+Measured: pick Arctic — Dark → `--fx-background: #000f20`. Pick
+NOETRONIQ Light → `#f2f5f9`. Pick NOETRONIQ Dark → `#001f3f`. The
+theme chosen two steps earlier is gone, with no indication that it was.
+
+The intent was already right in the model — `FormTemplate` has an
+`overridesCatalogueTheme` field, and `resolveTemplate.ts` documents that
+a template made from a catalogue theme "FOLLOWS that theme's colours
+rather than freezing a copy of them". The mechanism exists; the
+writers do not use it. Picking a theme should make a template that
+*overrides* it, not overwrite the form's template id.
+
+**This is the defect the user saw.** A dark theme and a template are
+not two layers; they are two names for one slot.
+
+### 9.2 Finding 22 — the page preview and the published document ignore the theme
+
+`PageTemplateEditor` calls `previewDocument(html, title)` with **no
+theme argument**, so `themeCss(undefined)` emits the default light
+tokens.
+
+`PublishPanel` looks the template up **only** in `availableTemplates`
+— the user's own templates. A catalogue theme id
+(`catalogue:nq:arctic:dark`) is not in that list, so `template` is
+`undefined`, so `theme: template?.tokens` is `undefined`, so the
+published document gets default light tokens.
+
+The command line gets this right. `scripts/publish-form.mjs` resolves
+`catalogueThemeForId(themeId)` first and falls back to
+`getTemplate(themeId)`. **The same publish logic produces a themed
+document from the shell and an unthemed one from the studio.** The
+studio's `resolveStudioTemplate` already knows how to resolve a
+catalogue theme — the publish panel just does not use it.
+
+So a user who applies a dark theme in the studio sees a dark preview
+and publishes a light document.
+
+### 9.3 Finding 23 — 48% of the catalogue fails WCAG AA on the primary button
+
+`accentPrimary` + `accentOnPrimary` are the button's colours. In dark
+modes the accent is a bright cyan or blue and the label is white.
+
+Arctic Dark: `#22d3ee` behind white text = **1.81:1**. AA needs
+4.5:1 for body text and 3:1 for large text; a button label is body
+text.
+
+**146 of 306 themes** fail. The upstream `noetroniq-ux-registry` fails
+the same test on 68 of its 102 accent-bearing themes, so the defect is
+inherited from the source catalogue rather than introduced by this
+renderer. This is a catalogue-wide decision, not a studio fix — see
+9.6.
+
+### 9.4 Finding 24 — the Layout tab has its own preview, in the wrong place
+
+The Layout tab carries a **346 x 220 px iframe** — a second, smaller
+render of the page — inside the 380 px right column, while the real
+live preview sits in the centre. Two previews of the same form, at two
+different sizes, showing different themes, in two different columns.
+The right-hand one is the one that is wrong (Finding 22), and it is the
+one a person is looking at when they open Layout.
+
+### 9.5 Finding 25 — the mode strip is always visible and the centre is narrow
+
+The mode strip is a full-width 920 x 38 px row above the editor, and
+the centre pane splits **616 px editor / 288 px preview**. The preview —
+the focal point — gets 32% of the centre.
+
+The strip carries three modes: Paste JSON, Freeform, Generate with AI.
+Measured panel heights: **Paste JSON 579 px, Freeform 920 px, Generate
+318 px**. Freeform is both the tallest mode and — per the brief — the
+one an end user will use most as this evolves.
+
+The user's own read is that the strip does not need to be always
+visible. That is right, and the reason is measurable rather than
+cosmetic: the strip's own control row plus the tab strip is 76 px of
+chrome above the content, and in the Freeform mode — the common case —
+those 76 px are 8% of the vertical space the editor actually has.
+
+### 9.6 The decisions
+
+**Decision A — the theme/template seam (no question, this is a defect).**
+Separate the two writers. Picking a catalogue theme writes a template
+that *overrides* that theme, using the `overridesCatalogueTheme`
+mechanism that already exists. Picking a template stops clobbering the
+theme. This is a bug fix with a documented model behind it.
+
+**Decision B — the theme/template collision.** A form has one visual
+identity. Two mechanisms that both write it is the bug. The fix: one
+canonical "Appearance" model where the theme and the template are two
+*fields* of one choice, not two competing writers.
+
+**Decision C — the centre pane.** The user asked for the Layout page
+preview to be integrated with the centre preview, for the mode strip not
+to be always visible, and noted Freeform as the common case. That is a
+layout change with a real trade-off, so it is put to the user below
+rather than decided here.
+
+**Decision D — the catalogue's button contrast.** 146 themes fail AA.
+Fixing it in this repo means either (a) correcting `accentOnPrimary`
+per theme at catalogue-generation time — which changes the published
+catalogue and affects every consumer of `noetroniq-ux-registry`, or
+(b) correcting it in this renderer's `themeCss` by deriving a readable
+on-accent colour when the pair fails. (b) is local and safe; (a) is
+correct but is a change to a shared artefact. **Recommendation: (b)**
+— derive the on-accent colour locally, and report the 146 upstream
+failures to the registry owner separately.
+
+### 9.7 The plan
+
+1. **Phase 9a — the theme/template seam.** One appearance model; the
+   theme and the template stop competing; the page preview and the
+   published document both render the resolved theme.
+2. **Phase 9b — the centre pane.** The Layout page preview moves into
+   the centre pane; the mode strip stops being permanent; the preview
+   gets the room it needs. *(scope set by the user's answer below)*
+3. **Phase 9c — the catalogue's contrast.** A readable on-accent colour
+   derived wherever the catalogue's pair fails AA, with a gate that
+   measures all 306 themes.
+
+Each phase ships as a work commit + a docs commit, and each gets a
+browser gate wired into the aggregate.
+
+### 9.8 What shipped — Phase 9a — `eb5ab49`
+
+**The model.** `FormDefinition` gains a `themeId`, so the theme and the
+template are stored separately and can be combined. A new
+`src/studio/appearance.ts` owns the resolution and every surface goes
+through it:
+
+| | Decides |
+|---|---|
+| The **template** | the layout — surface, density, label placement — and is the fallback for anything the theme does not set |
+| The **theme** | the colours, applied **over** the template |
+| A template naming `overridesCatalogueTheme` | still wins — that mechanism already existed and is preserved |
+
+The resolution is **order-independent**: the same pair resolves the same
+way whichever was picked first.
+
+**Every surface resolves through it**, so they cannot disagree: the
+centre live preview, the Layout section's page preview, and the published
+document.
+
+**Measured, on the running studio:**
+
+| | Before | After |
+|---|---|---|
+| Layout page preview's background | `#f7f8fa` | **`#000f20`** |
+| The published document's background | `#f7f8fa` | **`#000f20`** |
+| The live preview's background | `#000f20` | `#000f20` |
+| Theme → template | the theme was **destroyed** | the theme **survives**; the layout follows the template |
+| The studio vs the CLI | the same theme published **two ways** | they agree |
+
+**The verification.** `scripts/studio-appearance.py` — **16 checks**, the
+12th gate in the aggregate. `tests/studio-appearance.test.ts` — **9 unit
+tests** on the resolver, including the order-independence property and
+the rule that the theme must never change the template's layout options.
+
+The gate was proven against the defect in **three** directions, each
+mutated and each caught:
+
+| Mutation | Checks that went red |
+|---|---|
+| M1 — the Layout preview drops the theme again | **2** |
+| M2 — the publish panel resolves from the user's list only | **2** |
+| M3 — the catalogue picker writes `templateId` again | **5** |
+
+M1's red reads `the layout page preview and the live preview agree --
+live=#000f20 layout=#f7f8fa`; M2's is the same shape for the published
+document. The gate asserts on **computed styles inside the frames**, so a
+surface that merely *exists* cannot pass it.
+
+Suite: **731 passed / 1 skipped / 47 files**. Typecheck: **0 errors**.
+Aggregate gate under `cmd.exe`: **12/12**.
+

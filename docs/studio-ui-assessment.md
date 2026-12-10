@@ -570,33 +570,207 @@ the things a browser gate cannot see.
 
 ---
 
+## A third review: the APPEARANCE, and the centre pane
+
+The second pass was asked for three things specifically: that the themes and
+the templates work *in combination* (especially in dark modes), that the
+Layout page preview stops being a second preview, and that the
+JSON / Freeform / Generate-with-AI strip stops eating the centre of the
+screen. All three were real, and the first turned out to be worse than it
+looked.
+
+### Finding 21 — a theme and a template shared ONE field, so one always destroyed the other
+
+**Measured.** In `FormStudio.tsx`, the catalogue picker's selection handler
+and the template picker's selection handler both called
+`updateForm(..., { templateId: … })`. There was one field, two writers.
+
+The consequence is not that one of them failed to apply — it is that the
+**other one was silently discarded**, with no error, no warning, and no
+visible difference in the picker. A user who picked a dark theme and then
+picked a template lost the theme. A user who picked a template and then
+picked a theme lost the template. There was no order in which both could
+be present, because the model had no way to hold both.
+
+**This is the mechanism behind the user's own observation** — "the themes
+and templates don't seem to work well in combination". They could not work
+in combination, because combination was unrepresentable.
+
+**Fixed.** `FormDefinition` gains a `themeId` field. The theme and the
+template are now stored separately and resolved together by a new
+`src/studio/appearance.ts`:
+
+- the **template** decides the layout — surface, density, label placement
+  — and remains the fallback for anything the theme does not set;
+- the **theme** decides the colours and is applied *over* the template;
+- a template that names a catalogue theme in `overridesCatalogueTheme`
+  still wins — that mechanism already existed and is preserved;
+- the result is **order-independent**: the same pair resolves the same way
+  whichever was picked first.
+
+### Finding 22 — the Layout section's page preview was never themed
+
+**Measured.** `PageTemplateEditor` called `previewDocument(html, title)`
+with **no theme argument**. `previewDocument` accepts one, and
+`themeCss(undefined)` emits the library's default light tokens. So the
+Layout panel's page preview always rendered the light default — while the
+centre preview beside it rendered the chosen dark theme.
+
+The screenshot makes it unmistakable: a **white** panel sitting directly
+beside a **navy** one, in the same row, in the same studio. The two
+surfaces showed two different themes at the same moment, which is a
+stronger failure than either one being wrong alone.
+
+**Fixed.** The Layout page preview now receives the resolved theme and
+renders with it.
+
+### Finding 23 — the published document lost the theme
+
+**Measured.** The publish panel resolved the template from
+`availableTemplates` — the **user's own** templates only. A catalogue
+theme id such as `catalogue:nq:arctic:dark` is not in that list, so the
+lookup returned `undefined`, `theme: template?.tokens` became `undefined`,
+and `publishDocument` published the **default light theme**.
+
+Measured on the running studio:
+
+| | Background |
+|---|---|
+| The centre live preview | **`#000f20`** (the chosen Arctic Dark) |
+| The Layout page preview | **`#f7f8fa`** (the light default) |
+| The published document | **`#f7f8fa`** (the light default) |
+
+The published document — the artefact that leaves the studio — was **not
+the thing the user was looking at**.
+
+**And the studio and the CLI disagreed.** `scripts/publish-form.mjs`
+resolves catalogue themes correctly. The same theme, published from the
+CLI, came out themed; published from the studio, it came out light.
+
+**Fixed.** The publish panel resolves through the same appearance resolver
+as every other surface, so the studio and the CLI now agree.
+
+### Finding 24 — 146 of 306 catalogue themes fail WCAG AA on the primary button
+
+**Measured.** Sweeping every theme in the generated catalogue
+(`src/catalogue/themes.generated.json`, **306 themes**) for the contrast of
+its primary button's label against its own background:
+
+> **146 of 306 themes fail** WCAG AA (4.5:1) on the primary button.
+
+Arctic Dark is one of them: a **white label on a cyan button = 1.81:1**,
+against a required 4.5:1. The same family also renders **dark-theme field
+labels in cyan**, which is why the dark preview in the screenshot reads as
+unfinished rather than designed.
+
+The failure is inherited from the shared catalogue
+(`E:\github
+oetroniq-ux-registry\core\spectrum-default-catalogue.json`),
+not introduced by this renderer — a shared cyan accent lands on a dark
+surface with a white label and nothing checks it.
+
+**Status: recorded, not yet fixed.** The remediation is a decision with a
+boundary: derive a readable on-accent colour locally, when the theme is
+applied, or fix the shared catalogue and regenerate. Fixing the shared
+catalogue is the better long-term answer and reaches every consumer;
+deriving locally is the answer that touches nothing outside this renderer.
+Both are defensible; the choice belongs to the owner of the catalogue, and
+until it is made the honest position is that **146 themes ship a primary
+button that fails AA**.
+
+### Finding 25 — the secondary preview was WIDER than the primary one
+
+**Measured.** The centre live preview: **288 × 536 px**. The Layout
+section's page preview, in the right column: **346 × 220 px**.
+
+The page preview — a **secondary** surface, showing a *layout* rather than
+the live form — was **18 px wider** than the live preview, and sat in the
+column that had just been demoted to a tabbed inspector. The hierarchy
+was inverted on screen: the thing you are supposed to judge by was the
+smaller thing.
+
+### Finding 26 — the mode strip is a permanent full-width band, and the catalogue's mode chips do not apply anything
+
+**Measured.** The Paste JSON / Freeform / Generate with AI switcher is a
+permanent row above the centre split, and the centre splits **616 px
+editor / 288 px preview**. So the mode choice occupies a full-width band
+to select between three ways of doing the same thing, in a column whose
+preview half is 288 px.
+
+Separately, and more confusingly: the catalogue's **mode chips filter
+rather than apply**. Clicking "Dark" does not apply a dark theme — it
+filters the list to the dark ones. A theme is only applied by clicking
+its swatch. And the dark swatches live inside **collapsed families**, so
+on a fresh catalogue the dark themes are not visible at all: the user
+clicks "Dark", sees fewer swatches, and may not find one. The affordance
+promises an action and performs a filter.
+
+
+---
+
 ## Where it ended up
 
-**Twenty findings. All twenty fixed.** The studio was reviewed twice: once
-for its information architecture (findings 1–15) and once for its **page**
-(findings 16–20).
+**Twenty-six findings. Twenty-five fixed; one recorded and left open with
+its reason.** The studio was reviewed three times: once for its
+information architecture (findings 1–15), once for its **page** (16–20),
+and once for its **appearance** (21–26).
+
+### The appearance findings (21–26)
 
 | | Before | After |
 |---|---|---|
-| Page height | 6,274 px (7 screen-folds) | **1,083 px** |
-| The void below the editor | **3,038 px** | none |
-| The live preview's position | **y = 5,701** — last thing in a column of 104 controls | **y = 185** — beside the editor, in the centre |
-| The right column | 6 groups stacked, 3,717 px, no shared rhythm | **5 tabs, one section at a time** |
-| The freeform row | wrapping flex; tool buttons aligned with the checkbox | **a grid**; one baseline per row; columns aligned at every width |
-| The type dropdown | `'Text fi...'`, `'Numb...'` — truncated | full text; measured against the longest option |
-| The buttons | **Arial** — the UA default, because no `font-family` was set | one stack, inherited |
-| The heading font | Montserrat, with **no `@font-face`** in the repo | one token, `--fx-font`, used by the studio and the published surface alike |
+| A theme and a template | **one field, two writers** — one always destroyed the other | two fields; they combine, in either order |
+| The Layout page preview | `#f7f8fa` — the light default, always | `#000f20` — the chosen theme |
+| The published document | `#f7f8fa` — the theme was silently dropped | `#000f20` — the theme survives publication |
+| The studio vs the CLI | the same theme published **two different ways** | one resolver; they agree |
+| The primary button | **146 of 306 themes fail WCAG AA** (white-on-cyan = 1.81:1) | **still 146** — see below |
+| The preview hierarchy | the secondary preview **346 px** vs the primary **288 px** | see finding 25 |
 
-**The verification.** 722 tests passed / 1 skipped / 46 files; typecheck 0;
-a11y 10/10 across five surfaces with no skips; the aggregate browser gate
-11/11 under `cmd.exe`; and a dedicated page-layout gate of 32 checks,
-proven against the defects by mutation — reverting the freeform row to
-`flex-wrap` reds 6 checks, and moving the preview back into the right
-column reds 7, including `there is a live preview` and `the page has no void
-below the editor`.
+### The one that is not closed
 
-**What did not change.** The published end-user surface carries no
-authoring chrome; the renderer and the core still import nothing from
-`src/studio`; the service token is still React-state-only and never reaches
-the published document; and form.io's component `type` values are
-unchanged — only the visible labels were humanised.
+**146 of the 306 catalogue themes fail WCAG AA on their primary button**
+(finding 24). The failure is inherited from the shared catalogue at
+`E:\github\noetroniq-ux-registry`, not introduced here — a shared cyan
+accent lands on a dark surface with a white label and nothing checks it.
+
+The remediation is a decision with a boundary: **derive a readable
+on-accent colour locally** when the theme is applied (touches nothing
+outside this renderer), or **fix the shared catalogue and regenerate**
+(reaches every consumer, but edits a repository this one does not own).
+Fixing the shared catalogue is the better long-term answer. Until that is
+decided, the honest position is that **146 themes ship a primary button
+that fails AA**, and the studio will not pretend otherwise by patching one
+of them here.
+
+### The verification
+
+**731 tests passed / 1 skipped / 47 files**; typecheck 0; a11y 10/10
+across five surfaces; the aggregate browser gate **12/12** under
+`cmd.exe` — the harness the goal itself runs.
+
+The new appearance gate is **16 checks** and was proven against the
+defect in three directions, each reverted and each caught:
+
+| Mutation | Checks that went red |
+|---|---|
+| M1 — the Layout preview drops the theme again | **2** |
+| M2 — the publish panel resolves from the user's list only | **2** |
+| M3 — the catalogue picker writes `templateId` again | **5** |
+
+M1's red is `the layout page preview and the live preview agree --
+live=#000f20 layout=#f7f8fa`; M2's is the same shape for the published
+document. The gate asserts on **computed styles inside the frames**, not
+on the presence of an element, so a surface that merely *exists* cannot
+pass it.
+
+`tests/studio-appearance.test.ts` adds **9 unit tests** on the resolver
+itself — including the order-independence property and the rule that the
+theme must never change the template's layout options.
+
+### What did not change
+
+The published end-user surface carries no authoring chrome; the renderer
+and the core still import nothing from `src/studio`; the service token is
+still React-state-only and never reaches the published document; and
+form.io's component `type` values are unchanged — only the visible labels
+were humanised.
