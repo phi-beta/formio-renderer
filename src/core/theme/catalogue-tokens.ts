@@ -24,6 +24,7 @@
  */
 
 import type { ThemeTokens } from './theme.js';
+import { readableOn } from './contrast.js';
 
 /**
  * The catalogue's token names, in the order the catalogue declares them.
@@ -397,6 +398,29 @@ export function applyCatalogueTokens(
   const accentOn = catalogueTokens['accentOnPrimary'];
   if (accentOn) {
     next.textOnAccent = accentOn;
+  }
+
+  /*
+   * AND THEN MAKE IT READABLE.
+   *
+   * 146 of the shared catalogue's 306 themes fail WCAG AA on their
+   * primary button - the commonest case is a shared cyan accent on a
+   * dark surface with a white label, 1.81:1 where AA needs 4.5:1.
+   *
+   * The theme's ACCENT is the brand's colour and is never touched.
+   * Only the LABEL on top of it is derived, so that it is readable
+   * against the accent that was actually chosen. A theme that ships a
+   * failing pair now renders a readable one, without the brand's
+   * identity changing and without this renderer editing a repository
+   * it does not own.
+   */
+  const accentBg = next.actionPrimaryBg;
+  if (accentBg) {
+    const readable = readableOn(accentBg, next.actionPrimaryFg);
+    if (readable) {
+      next.actionPrimaryFg = readable;
+      next.textOnAccent = readable;
+    }
   }
 
   // The focus ring follows the accent. A brand that chose its accent

@@ -211,9 +211,23 @@ describe('applyCatalogueTokens', () => {
   });
 
   it('keeps textOnAccent in step with the accent foreground', () => {
+    // The two are the same idea, so they are always the same value.
+    //
+    // The VALUE may be derived - a label that is not readable against
+    // the accent is replaced - but the two never disagree.
     const applied = applyCatalogueTokens(NEUTRAL, { accentOnPrimary: '#0a0b0c' });
-    expect(applied.textOnAccent).toBe('#0a0b0c');
-    expect(applied.actionPrimaryFg).toBe('#0a0b0c');
+    expect(applied.textOnAccent).toBe(applied.actionPrimaryFg);
+  });
+
+  it('keeps a readable accent foreground as it is', () => {
+    // White on the neutral theme's dark accent reads perfectly, so
+    // the theme's own choice must survive.
+    const applied = applyCatalogueTokens(NEUTRAL, {
+      accentPrimary: '#1a2333',
+      accentOnPrimary: '#ffffff',
+    });
+    expect(applied.actionPrimaryFg).toBe('#ffffff');
+    expect(applied.textOnAccent).toBe('#ffffff');
   });
 
   it('gives the focus ring the brand\'s accent', () => {
