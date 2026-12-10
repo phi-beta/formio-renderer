@@ -837,14 +837,115 @@
   margin: 0;
 }
 
+/*
+  The unsaved-changes banner.
+
+  It used to sit at the very bottom of the studio, full width, with a
+  border-top that made it read as the page's last line. It now lives
+  inside the editor column, directly above the Save button, so it is a
+  self-contained box: it has to look like part of the control it
+  describes rather than like a footer.
+*/
 .fx-studio__dirty {
-  margin: 0;
-  padding: 8px var(--studio-gap);
+  margin: 0 0 var(--fx-space-2) 0;
+  padding: 6px 10px;
   font-size: 0.8125rem;
   font-weight: 600;
   color: #8a5a00;
   background: #fff8ec;
-  border-top: 1px solid #f0dcb4;
+  border: 1px solid #f0dcb4;
+  border-radius: var(--fx-radius-sm);
+}
+
+/*
+  The save outcome, next to the Save button.
+
+  The stack holds the banner, the outcome and the timestamp, so they
+  read as one control group rather than three loose pieces.
+*/
+.fx-save-state {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+}
+
+.fx-save-state__saved {
+  margin: 0 0 var(--fx-space-2) 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #14663c;
+}
+
+.fx-save-state__tick {
+  font-weight: 700;
+}
+
+.fx-save-state__error {
+  margin: 0 0 var(--fx-space-2) 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #b3261e;
+}
+
+.fx-save-state__time {
+  margin: 0 0 var(--fx-space-2) 0;
+  font-size: 0.75rem;
+  color: #59616e;
+}
+
+/*
+  The last-saved time, beside the name.
+
+  Two layout facts collide here.
+
+  The metadata row was `align-items: flex-end`, which aligns the
+  FIELDS' bottom edges. A field carrying an extra line - the
+  timestamp - is therefore taller than its neighbour, so the
+  neighbour's LABEL ends up a line lower than its own. The name and
+  description labels were 18px apart.
+
+  And the timestamp needs space of its own: the next thing down is the
+  "Form.io JSON" label, and a timestamp in the name field's flow
+  collided with it.
+
+  The fix has both halves:
+
+    - the row aligns to the TOP, so the labels line up regardless of
+      what is inside a field;
+    - the name field is given bottom padding to RESERVE the
+      timestamp's space, and the timestamp is absolutely positioned
+      inside that padding.
+
+  The inputs still line up, because they are the same height.
+*/
+.fx-author__meta {
+  align-items: flex-start;
+}
+
+.fx-author__meta .fx-field {
+  position: relative;
+}
+
+.fx-author__meta .fx-field:has(.fx-save-state__time) {
+  padding-bottom: 18px;
+}
+
+.fx-author__meta .fx-save-state__time {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  margin: 0;
+}
+
+/*
+  The inline controls in the metadata row - the freeform editor's
+  "Multi-page wizard" checkbox - are aligned to the bottom, so they
+  sit with the inputs rather than with the labels.
+*/
+.fx-author__meta .fx-field--inline,
+.fx-author__meta .fx-field--checkbox {
+  align-self: flex-end;
 }
 
 /* Templates. */

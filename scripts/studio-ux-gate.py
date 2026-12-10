@@ -172,6 +172,7 @@ def main() -> int:
                 # The browser gates, once the server is confirmed up.
                 gates = [
                     ("scripts/studio-data-loss.py", "the data-loss gate"),
+                    ("scripts/studio-save-state.py", "the save-state gate"),
                 ]
                 for rel, label in gates:
                     p = ROOT / rel

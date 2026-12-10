@@ -30,6 +30,7 @@ import { GeneratePanel } from './GeneratePanel.js';
 import { TemplatePicker } from './TemplatePicker.js';
 import { CataloguePicker } from './CataloguePicker.js';
 import { DiscardChangesDialog } from './DiscardChangesDialog.js';
+import { IDLE_SAVE_STATE, type SaveState } from './save-state.js';
 import { catalogueTemplatesFor } from '../catalogue/catalogue-templates.js';
 import { type CatalogueBrand, type ThemeMode } from '../catalogue/index.js';
 import { TemplateManager } from './TemplateManager.js';
@@ -144,6 +145,20 @@ export function FormStudio({
   const [previewOpen, setPreviewOpen] = useState(true);
 
   /*
+   * The save state.
+   *
+   * THE DEFECT THIS FIXES: saving had no outcome. The dirty banner
+   * vanished and nothing else happened - no confirmation, no
+   * announcement, no change to the button. The only evidence that a
+   * save worked was that the unsaved warning disappeared, which is
+   * exactly what a FAILED save produced too.
+   *
+   * The studio owns the write, so the studio owns the outcome. The
+   * editors render it next to their Save button.
+   */
+  const [saveState, setSaveState] = useState<SaveState>(IDLE_SAVE_STATE);
+
+  /*
    * The discard guard.
    *
    * THE DEFECT THIS FIXES: switching to another form, or switching
@@ -250,17 +265,78 @@ export function FormStudio({
     }
   }, [registry.forms, selectedId]);
 
+  /*
+   * The save.
+   *
+   * The outcome is the point of this function. A save that lands says
+   * so, visibly and in the live region; a save that FAILS says that
+   * too, with the reason. The old behaviour - the dirty banner simply
+   * disappearing - could not tell the two apart.
+   *
+   * The `saved` confirmation is BRIEF and the timestamp PERSISTS: the
+   * question "did that work?" is asked right after the click, and the
+   * question "is this the version I want?" is asked later. The brief
+   * confirmation answers the first; the timestamp answers the second.
+   *
+   * The timestamp comes from the form's own `updatedAt`, which the
+   * registry stamps on every write. So it is the persisted time, not
+   * the time the browser happened to click.
+   */
   const handleSave = useCallback(
     async (name: string, schema: unknown, description: string, templateId: string) => {
-      if (selected) {
-        await registry.update(selected.id, { name, schema, description, templateId });
-      } else {
-        const created = await registry.create({ name, schema, description, templateId });
-        setSelectedId(created.id);
+      setSaveState({ status: 'saving' });
+      try {
+        if (selected) {
+          await registry.update(selected.id, { name, schema, description, templateId });
+        } else {
+          const created = await registry.create({ name, schema, description, templateId });
+          setSelectedId(created.id);
+        }
+        setDirty(false);
+        setSaveState({ status: 'saved', at: new Date().toISOString() });
+      } catch (cause) {
+        /*
+         * A FAILED save leaves the work UNSAVED.
+         *
+         * The editor calls `onDirty(false)` the moment it hands the
+         * schema over, because from the editor's point of view the
+         * work is no longer in the textarea - it is in the studio's
+         * hands. If the write then fails, the work exists nowhere:
+         * the editor has released it and the store never took it.
+         *
+         * So the dirty flag is restored here. A person whose save
+         * failed must still see "Unsaved changes", or they will
+         * believe their work is safe when it is not.
+         */
+        setDirty(true);
+        setSaveState({
+          status: 'error',
+          message: cause instanceof Error ? cause.message : String(cause),
+        });
       }
-      setDirty(false);
     },
     [registry, selected],
+  );
+
+  /*
+   * The save state, as the editors see it.
+   *
+   * One object rather than three props, because the three travel
+   * together and a prop list that must be kept in step is a prop list
+   * that will get out of step.
+   *
+   * The `lastSavedAt` is the SELECTED FORM's own `updatedAt` - the
+   * time the registry stamped on the last write. It is persisted
+   * data, not studio-local state, so it survives a reload and it
+   * cannot claim a save that never happened.
+   */
+  const editorSaveState = useMemo(
+    () => ({
+      state: saveState,
+      dirty,
+      ...(selected?.updatedAt ? { lastSavedAt: selected.updatedAt } : {}),
+    }),
+    [saveState, dirty, selected?.updatedAt],
   );
 
   const handleDelete = useCallback(
@@ -355,6 +431,7 @@ export function FormStudio({
                 onSave={handleSave}
                 onDirty={setDirty}
                 templates={availableTemplates}
+                saveState={editorSaveState}
               />
             ) : null}
 
@@ -365,6 +442,7 @@ export function FormStudio({
                 onSave={handleSave}
                 onDirty={setDirty}
                 templates={availableTemplates}
+                saveState={editorSaveState}
               />
             ) : null}
 
@@ -376,6 +454,7 @@ export function FormStudio({
                 onSave={handleSave}
                 onDirty={setDirty}
                 templates={availableTemplates}
+                saveState={editorSaveState}
               />
             ) : null}
           </div>
@@ -513,11 +592,19 @@ export function FormStudio({
         </aside>
       </div>
 
-      {dirty ? (
-        <p className="fx-studio__dirty" role="status">
-          Unsaved changes.
-        </p>
-      ) : null}
+      {/*
+        THE UNSAVED-CHANGES BANNER IS NOT HERE.
+
+        It used to be, and that was the defect: the banner was a
+        SIBLING of the studio's grid, so it landed below the entire
+        page - at y = 6,266 on a 6,274 px page, while the Save button
+        it describes was at y = 651. A person who edited a field and
+        looked for the warning found it 5,615 px below the thing it
+        was about.
+
+        It is now rendered by each editor, directly above that
+        editor's Save button, by `SaveStateView`.
+      */}
 
       {/*
         The discard guard's dialog.

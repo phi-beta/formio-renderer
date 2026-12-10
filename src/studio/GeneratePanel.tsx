@@ -16,6 +16,8 @@ import { schemaFromLlmDraft, type AuthoringIssue } from '../core/authoring/autho
 import type { FormDefinition } from '../core/registry/registry.js';
 import { IssueRow } from './SchemaEditor.js';
 import type { BUILT_IN_TEMPLATES } from '../core/theme/templates.js';
+import { LastSavedLabel, SaveStateView } from './SaveStateView.js';
+import { IDLE_SAVE_STATE, type EditorSaveState } from './save-state.js';
 
 /** Props for the generate panel. */
 export interface GeneratePanelProps {
@@ -29,6 +31,16 @@ export interface GeneratePanelProps {
   onDirty: (dirty: boolean) => void;
   /** The available templates. */
   templates: typeof BUILT_IN_TEMPLATES;
+  /**
+   * What the save is doing, and whether there is unsaved work.
+   *
+   * The studio owns the write, so it owns the outcome. The editor
+   * renders it next to the Save button, because that is where the
+   * person is looking when they ask "did that work?".
+   *
+   * Optional, so the editor can still be used on its own.
+   */
+  saveState?: EditorSaveState;
 }
 
 /** The generate-with-AI panel. */
@@ -38,6 +50,7 @@ export function GeneratePanel({
   onSave,
   onDirty,
   templates,
+  saveState = { state: IDLE_SAVE_STATE, dirty: false },
 }: GeneratePanelProps): ReactNode {
   const [brief, setBrief] = useState('');
   const [running, setRunning] = useState(false);
@@ -124,15 +137,39 @@ export function GeneratePanel({
 
       {draft ? (
         <div className="fx-actions">
+          {/*
+            THE SAVE STATE, DIRECTLY ABOVE THE BUTTON.
+
+            The banner used to be a sibling of the studio's grid, so
+            it landed at the very bottom of the page - 5,615 px below
+            the button it describes. It belongs HERE, next to the
+            thing it is about.
+          */}
+          <SaveStateView
+            state={saveState.state}
+            dirty={saveState.dirty}
+            {...(form?.name ? { formName: form.name } : {})}
+          />
+          {/*
+            THE LAST-SAVED TIME. The generate panel has no name field
+            of its own - the draft carries the title - so the time
+            sits with the save state rather than beside a name.
+          */}
+          <LastSavedLabel {...(saveState.lastSavedAt ? { lastSavedAt: saveState.lastSavedAt } : {})} />
           <button
             type="button"
             className="fx-button fx-button--primary"
+            disabled={saveState.state.status === 'saving'}
             onClick={() => {
               onSave(draft.title, draft.schema, '', templates[0]!.id);
               onDirty(false);
             }}
           >
-            {form ? 'Replace this form' : 'Create form from the draft'}
+            {saveState.state.status === 'saving'
+              ? 'Saving…'
+              : form
+                ? 'Replace this form'
+                : 'Create form from the draft'}
           </button>
           <span className="fx-notice">
             The generated schema passed validation. Review it in the Paste JSON tab before saving.

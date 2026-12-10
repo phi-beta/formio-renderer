@@ -19,6 +19,19 @@ export {
   type DiscardChangesDialogProps,
 } from './DiscardChangesDialog.js';
 export { PreviewPane, type PreviewPaneProps } from './PreviewPane.js';
+export {
+  LastSavedLabel,
+  SaveStateView,
+  type LastSavedLabelProps,
+  type SaveStateViewProps,
+} from './SaveStateView.js';
+export {
+  IDLE_SAVE_STATE,
+  formatSavedTime,
+  saveAnnouncement,
+  type EditorSaveState,
+  type SaveState,
+} from './save-state.js';
 export { useRegistry, type UseRegistryOptions, type UseRegistryValue } from './useRegistry.js';
 export {
   useTemplateRegistry,

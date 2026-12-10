@@ -7,7 +7,7 @@
  * disagree.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   addForm,
   createForm,
@@ -71,6 +71,23 @@ export function useRegistry(options: UseRegistryOptions = {}): UseRegistryValue 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>(undefined);
 
+  /*
+   * The CURRENT registry, readable from a closure.
+   *
+   * The mutators used to close over `registry` directly. That is a
+   * stale read waiting to happen: two mutations in the same tick both
+   * start from the same registry, so the second overwrites the
+   * first's write. A create followed immediately by an update was the
+   * shape that lost the create.
+   *
+   * The ref is written on every render and read by the mutators, so
+   * they always start from the latest state. The state variable is
+   * still what React renders - the ref is only how the mutators read
+   * it.
+   */
+  const registryRef = useRef(registry);
+  registryRef.current = registry;
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -93,14 +110,35 @@ export function useRegistry(options: UseRegistryOptions = {}): UseRegistryValue 
     };
   }, [resolvedStore]);
 
+  /*
+   * The persistence seam.
+   *
+   * The write happens first, then the state. A write that FAILED
+   * rejects, so the caller can tell "saved" from "not saved".
+   *
+   * It used to swallow the failure into `error` state and resolve
+   * anyway. That made a failed save indistinguishable from a
+   * successful one at the call site - and the studio's save outcome
+   * is exactly the thing that must not lie. The error is STILL
+   * recorded in `error` state, so the studio's own error banner keeps
+   * reporting it; the rejection is what carries the news to the
+   * code that asked for the write.
+   *
+   * The ref is advanced HERE, at the moment of the write, rather than
+   * only on the next render. React has not necessarily re-rendered
+   * when this resolves - and a mutator that then reads the ref would
+   * see the registry as it was BEFORE the write it just made.
+   */
   const persist = useCallback(
     async (next: FormRegistry): Promise<void> => {
+      registryRef.current = next;
       setRegistry(next);
       try {
         await resolvedStore.save(next);
         setError(undefined);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause));
+        throw cause;
       }
     },
     [resolvedStore],
@@ -114,6 +152,7 @@ export function useRegistry(options: UseRegistryOptions = {}): UseRegistryValue 
       templateId?: string;
       tags?: string[];
     }): Promise<FormDefinition> => {
+      const current = registryRef.current;
       const form = createForm(
         {
           name: input.name,
@@ -122,26 +161,26 @@ export function useRegistry(options: UseRegistryOptions = {}): UseRegistryValue 
           templateId: input.templateId,
           tags: input.tags,
         },
-        registry.forms.map((existing) => existing.id),
+        current.forms.map((existing) => existing.id),
       );
-      await persist(addForm(registry, form));
+      await persist(addForm(current, form));
       return form;
     },
-    [registry, persist],
+    [persist],
   );
 
   const update = useCallback(
     async (id: string, changes: Partial<Omit<FormDefinition, 'id' | 'createdAt'>>): Promise<void> => {
-      await persist(updateForm(registry, id, changes));
+      await persist(updateForm(registryRef.current, id, changes));
     },
-    [registry, persist],
+    [persist],
   );
 
   const remove = useCallback(
     async (id: string): Promise<void> => {
-      await persist(removeForm(registry, id));
+      await persist(removeForm(registryRef.current, id));
     },
-    [registry, persist],
+    [persist],
   );
 
   const replace = useCallback(

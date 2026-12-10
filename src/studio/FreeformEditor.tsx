@@ -45,6 +45,8 @@ import {
 import type { FormDefinition } from '../core/registry/registry.js';
 import { IssueRow } from './SchemaEditor.js';
 import type { BUILT_IN_TEMPLATES } from '../core/theme/templates.js';
+import { LastSavedLabel, SaveStateView } from './SaveStateView.js';
+import { IDLE_SAVE_STATE, type EditorSaveState } from './save-state.js';
 
 /**
  * The field types the editor offers.
@@ -97,10 +99,26 @@ export interface FreeformEditorProps {
   onDirty: (dirty: boolean) => void;
   /** The available templates. */
   templates: typeof BUILT_IN_TEMPLATES;
+  /**
+   * What the save is doing, and whether there is unsaved work.
+   *
+   * The studio owns the write, so it owns the outcome. The editor
+   * renders it next to the Save button, because that is where the
+   * person is looking when they ask "did that work?".
+   *
+   * Optional, so the editor can still be used on its own.
+   */
+  saveState?: EditorSaveState;
 }
 
 /** The freeform editor. */
-export function FreeformEditor({ form, onSave, onDirty, templates }: FreeformEditorProps): ReactNode {
+export function FreeformEditor({
+  form,
+  onSave,
+  onDirty,
+  templates,
+  saveState = { state: IDLE_SAVE_STATE, dirty: false },
+}: FreeformEditorProps): ReactNode {
   const [name, setName] = useState(form?.name ?? '');
   const [description, setDescription] = useState(form?.description ?? '');
   const [wizard, setWizard] = useState(false);
@@ -167,6 +185,16 @@ export function FreeformEditor({ form, onSave, onDirty, templates }: FreeformEdi
               onDirty(true);
             }}
           />
+          {/*
+            THE LAST-SAVED TIME, BESIDE THE NAME.
+
+            "Last saved HH:MM" answers a different question from the
+            banner: the banner says "you have unsaved work", this says
+            "the version below is the one you saved at 14:32". It
+            belongs beside the name, because the name is what
+            identifies the form.
+          */}
+          <LastSavedLabel {...(saveState.lastSavedAt ? { lastSavedAt: saveState.lastSavedAt } : {})} />
         </label>
 
         <label className="fx-field">
@@ -346,18 +374,36 @@ export function FreeformEditor({ form, onSave, onDirty, templates }: FreeformEdi
         </div>
       ) : null}
 
+      {/*
+        THE SAVE STATE, DIRECTLY ABOVE THE BUTTON.
+
+        The banner used to be a sibling of the studio's grid, so it
+        landed at the very bottom of the page - 5,615 px below the
+        button it describes. It belongs HERE, next to the thing it is
+        about.
+      */}
+      <SaveStateView
+        state={saveState.state}
+        dirty={saveState.dirty}
+        {...(form?.name ? { formName: form.name } : {})}
+      />
+
       <div className="fx-actions">
         <button
           type="button"
           className="fx-button fx-button--primary"
-          disabled={!built.ok || name.trim().length === 0}
+          disabled={!built.ok || name.trim().length === 0 || saveState.state.status === 'saving'}
           onClick={() => {
             if (!built.schema) return;
             onSave(name, built.schema, description, form?.templateId ?? templates[0]!.id);
             onDirty(false);
           }}
         >
-          {form ? 'Save form' : 'Create form'}
+          {saveState.state.status === 'saving'
+            ? 'Saving…'
+            : form
+              ? 'Save form'
+              : 'Create form'}
         </button>
       </div>
     </div>
