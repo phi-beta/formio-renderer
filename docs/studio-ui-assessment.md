@@ -77,26 +77,45 @@ The tabs sit next to each other, so this is the *most likely* accidental action
 in the whole interface — the user clicks "Freeform" to look at the structured
 view of what they just pasted, and loses the paste.
 
-### 3. HIGH — The unsaved-changes warning is 5,615 px from the Save button
+### 3. HIGH — The unsaved-changes warning is 5,615 px from the Save button — **FIXED in `0850d81`**
 
-The `.fx-studio__dirty` banner is rendered as a **sibling of the grid**, after
-`</div>` — so it lands *below the entire 6,274 px page*. A user who edits a
+The `.fx-studio__dirty` banner was rendered as a **sibling of the grid**, after
+`</div>` — so it landed *below the entire 6,274 px page*. A user who edits a
 field and looks for the warning finds it at the very bottom of the document,
 below a 6,000-pixel column of theme swatches.
 
-The banner is also the only save-state signal: there is no "saved" state, no
-"last saved at", and the Save button never changes appearance.
+The banner was also the only save-state signal: there was no "saved" state, no
+"last saved at", and the Save button never changed appearance.
 
-### 4. HIGH — Saving produces no feedback at all
+**Now:** the banner is rendered by the editor, directly above its Save button.
+Measured against the pre-change code, the browser gate found it at y = 6,251
+against a column ending at y = 712 — **5,600 px from the button**. After the
+fix it is inside the column's bounding box and on the same screen as the
+button.
+
+### 4. HIGH — Saving produces no feedback at all — **FIXED in `0850d81`**
 
 **Confirmed.** After clicking "Save form": the dirty banner disappears, no
 " saved" message appears, no toast, no live-region announcement, no change to
 the Save button. The only evidence the save worked is that the unsaved banner
 vanished — which is exactly what a *failed* save would also do.
 
-For a screen-reader user there is nothing at all: the only `aria-live` region
-on the page carries the dirty banner, and when the banner goes away there is
+For a screen-reader user there was nothing at all: the only `aria-live` region
+on the page carried the dirty banner, and when the banner went away there was
 nothing to announce.
+
+**Now:** three visible states next to the button — unsaved (banner), saving
+(button disabled, "Saving…" on it) and saved (a brief "✓ Saved" plus a
+persistent "Last saved HH:MM" beside the form's name). The outcome is
+announced in an `aria-live="polite"` region that is always rendered, even
+when empty.
+
+**And a failed save is now distinguishable from a successful one.** Two
+things had to change for that: `useRegistry` had to *reject* on a failed
+write (it swallowed the failure into state and resolved anyway), and the
+dirty flag has to be *restored* when the write fails — the editor releases
+the work the moment it hands the schema over, so a failed save would
+otherwise leave it existing nowhere.
 
 ### 5. HIGH — The right column is 6,157 px and the preview is the last thing in it
 

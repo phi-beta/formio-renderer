@@ -36,7 +36,7 @@ else is about hierarchy, feedback, and one missing guard.
 | — | The critical assessment | **done** | `307b581` |
 | — | The goal contract + the gate | **done** | `d34cc69`, `d885056` |
 | 1 | The two data-loss bugs | **done** | `558152e` |
-| 2 | The save state, next to the work | **not started** | — |
+| 2 | The save state, next to the work | **done** | `0850d81` |
 | 3 | The right column gets a shape | **not started** | — |
 | 4 | The theme catalogue becomes findable | **not started** | — |
 | 5 | The editor says what it is | **not started** | — |
