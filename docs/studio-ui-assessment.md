@@ -136,7 +136,7 @@ height is unchanged (the groups are a reorganisation, not a reduction), but
 what is above the fold is now the thing you are making. The catalogue's
 3,190 px remain, and Phase 4 is what collapses them.
 
-### 6. HIGH — All 51 themes render at once, with no search and no filter
+### 6. HIGH — All 51 themes render at once, with no search and no filter — **FIXED in `466d53d`**
 
 The catalogue is a 3,190-px block of swatches in 8 family sections. To find
 "Arctic Light" a person scrolls. There is no search box, no filter, and no way
@@ -144,6 +144,31 @@ to collapse a family.
 
 This is the single largest contributor to the column's height, and it is the
 easiest to fix.
+
+**What it is now.** A search box above the catalogue, and each family is a
+disclosure closed by default. The search filters what is SHOWN and never what
+is AVAILABLE: clearing it brings all 51 themes back and every theme is still
+choosable. It matches the theme's name, its canonical family, and the brand's
+own naming of that family — the nq brand calls its burgundy themes "orange",
+so a search for either word finds all of them. A search is active forces every
+family with a match open, because a filtered result behind a closed family is
+a result nobody can see; a family with no match is not rendered at all, because
+an empty family heading is a heading that lies about what is on screen.
+
+The collapsed catalogue is now **58 px of swatches against 3,190 px open**, and
+the eight family rows are what a person sees.
+
+**The defect the screenshot caught.** The first version looked right in the DOM
+and wrong on the screen. The panels were closed with the `hidden` attribute and
+the markup was correct — but `.fx-template-grid` sets `display: grid`, which
+BEATS the user agent stylesheet's `[hidden] { display: none }`. A closed family
+was still painted while announcing itself as hidden: visible to a person,
+invisible to a screen reader. The gate missed it too, because it measured the
+CONTAINER (58 px, since the closed panels took no space) rather than the
+swatches, which were still painted on top of it. The fix is one rule:
+`.fx-template-grid[hidden] { display: none; }`. The gate now measures the
+swatches actually on screen, and the unit test asserts the rule itself, because
+a JSDOM test applies no CSS and cannot see this class of defect alone.
 
 ### 7. MEDIUM — "Presentation" is the wrong name for the column — **FIXED in `67e9945`**
 
