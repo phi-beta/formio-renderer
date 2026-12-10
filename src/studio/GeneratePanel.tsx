@@ -17,6 +17,7 @@ import type { FormDefinition } from '../core/registry/registry.js';
 import { IssueRow } from './SchemaEditor.js';
 import type { BUILT_IN_TEMPLATES } from '../core/theme/templates.js';
 import { LastSavedLabel, SaveStateView } from './SaveStateView.js';
+import { EditorFormHeading } from './EditorFormHeading.js';
 import { IDLE_SAVE_STATE, type EditorSaveState } from './save-state.js';
 
 /** Props for the generate panel. */
@@ -88,12 +89,34 @@ export function GeneratePanel({
 
   return (
     <div className="fx-author">
+      <EditorFormHeading form={form} mode="generator" />
       {!generate ? (
-        <p className="fx-notice">
-          No generator is configured. Pass a <code>generate</code> function to the studio to enable
-          this path — the studio does not call a model itself, so the caller keeps control of the
-          model, the credentials and the cost.
-        </p>
+        /*
+          THE EMPTY STATE IS USER-FACING.
+
+          It used to say: "No generator is configured. Pass a
+          `generate` function to the studio to enable this path — the
+          studio does not call a model itself, so the caller keeps
+          control of the model, the credentials and the cost."
+
+          That is developer-facing prose in a user-facing surface. It
+          names a function, a parameter and an architectural
+          decision, and it says nothing about what the PERSON can do.
+          A person who clicked "Generate with AI" and got that was
+          left with the impression that the studio was broken.
+
+          What the person needs to know is that generating needs a
+          model, that this studio does not have one, and what they
+          can do instead. The developer's note belongs in the
+          studio's source, not in its face.
+        */
+        <div className="fx-notice fx-notice--calm">
+          <p className="fx-notice__title">Generating needs a model</p>
+          <p>
+            This studio has no model connected, so it cannot write a form for you. You can still
+            build one by hand — paste a Form.io schema, or use the structured editor.
+          </p>
+        </div>
       ) : null}
 
       <label className="fx-field">

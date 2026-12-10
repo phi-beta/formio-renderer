@@ -697,13 +697,74 @@
   padding: 6px;
 }
 
-/* The authoring area. */
+/*
+  THE EDITOR SAYS WHAT IT IS.
+
+  The centre column is where the work happens - it is the widest
+  column, and the only one with an input in it. It had no heading
+  of its own, which meant the form being edited was named only in
+  the studio's header (above the three columns) and in the preview
+  (at the bottom of a 3,190-px right column).
+
+  This heading puts the name where the work is, and it fills a hole
+  in the heading outline: the studio's h1 was followed by the right
+  column's h2 groups, and the editors started at h3.
+*/
+.fx-author__heading {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #14181f;
+}
+
+.fx-author__heading-note {
+  font-weight: 400;
+  color: var(--fx-text-muted);
+}
+
+/*
+  THE TWO EDITORS, AND THE GENERATOR, ARE NOT PEERS.
+
+  The generator sat in the same strip of three tabs as the two
+  editors, which said the three were three ways to do one thing. It
+  is a way to START a form, not a way to edit one.
+
+  A separator between the two groups says so without moving it out
+  of the tab strip - the generator still swaps the panel, and it is
+  still a tab, so nothing about the keyboard or the accessibility
+  tree changes.
+*/
 .fx-studio__modes {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 12px;
   border-bottom: 1px solid #e3e7ed;
   margin-bottom: 16px;
 }
+
+.fx-studio__tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.fx-studio__modes-separator {
+  width: 1px;
+  height: 20px;
+  background: #d8dee7;
+}
+
+/*
+  The generator's tab says what it is - a starting point - so it is
+  set slightly apart from the two editor tabs even before the
+  separator is read.
+*/
+.fx-tab-button--generator {
+  color: #59616e;
+  font-weight: 500;
+}
+
+/* The authoring area. */
 
 .fx-tab-button {
   padding: 8px 14px;

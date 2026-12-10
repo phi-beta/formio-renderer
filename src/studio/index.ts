@@ -42,3 +42,10 @@ export {
 export { PageTemplateEditor, type PageTemplateEditorProps } from './PageTemplateEditor.js';
 export { CataloguePicker, type CataloguePickerProps } from './CataloguePicker.js';
 export { PublishPanel, type PublishPanelProps } from './PublishPanel.js';
+export { EditorFormHeading, type EditorFormHeadingProps } from './EditorFormHeading.js';
+export {
+  COMPONENT_TYPE_LABELS,
+  componentTypeDescription,
+  componentTypeLabel,
+  type ComponentTypeLabel,
+} from './component-type-labels.js';

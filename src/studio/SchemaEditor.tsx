@@ -15,6 +15,7 @@ import { nameFromSchema, validatePastedSchema, type AuthoringIssue } from '../co
 import type { FormDefinition } from '../core/registry/registry.js';
 import type { BUILT_IN_TEMPLATES } from '../core/theme/templates.js';
 import { LastSavedLabel, SaveStateView } from './SaveStateView.js';
+import { EditorFormHeading } from './EditorFormHeading.js';
 import { IDLE_SAVE_STATE, type EditorSaveState } from './save-state.js';
 
 /** Props for the schema editor. */
@@ -92,6 +93,7 @@ export function SchemaEditor({
 
   return (
     <div className="fx-author">
+      <EditorFormHeading form={form} mode="editor" />
       <div className="fx-author__meta">
         <label className="fx-field">
           <span className="fx-label">Name</span>

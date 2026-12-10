@@ -46,6 +46,8 @@ import type { FormDefinition } from '../core/registry/registry.js';
 import { IssueRow } from './SchemaEditor.js';
 import type { BUILT_IN_TEMPLATES } from '../core/theme/templates.js';
 import { LastSavedLabel, SaveStateView } from './SaveStateView.js';
+import { EditorFormHeading } from './EditorFormHeading.js';
+import { componentTypeDescription, componentTypeLabel } from './component-type-labels.js';
 import { IDLE_SAVE_STATE, type EditorSaveState } from './save-state.js';
 
 /**
@@ -174,6 +176,7 @@ export function FreeformEditor({
 
   return (
     <div className="fx-author">
+      <EditorFormHeading form={form} mode="editor" />
       <div className="fx-author__meta">
         <label className="fx-field">
           <span className="fx-label">Name</span>
@@ -261,9 +264,27 @@ export function FreeformEditor({
                         updateField(index, { type: event.target.value as SupportedComponentType })
                       }
                     >
+                      {/*
+                        THE LABEL IS HUMAN; THE VALUE IS STILL
+                        form.io's KEY.
+
+                        The option's value stays the component type
+                        unchanged - that is what goes into the schema,
+                        and a form authored here has to be a form
+                        form.io can open. Only the text a person reads
+                        changes.
+
+                        The description goes in the option's title,
+                        so it is available on hover without making the
+                        dropdown itself taller than it needs to be.
+                      */}
                       {OFFERED_TYPES.map((offered) => (
-                        <option key={offered} value={offered}>
-                          {offered}
+                        <option
+                          key={offered}
+                          value={offered}
+                          title={componentTypeDescription(offered)}
+                        >
+                          {componentTypeLabel(offered)}
                         </option>
                       ))}
                     </select>

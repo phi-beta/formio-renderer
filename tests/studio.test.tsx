@@ -89,7 +89,12 @@ describe('FormStudio', () => {
   it('reports that no generator is configured', async () => {
     render(<FormStudio store={createMemoryStore()} />);
     await userEvent.click(screen.getByRole('tab', { name: 'Generate with AI' }));
-    expect(screen.getByText(/No generator is configured/)).toBeDefined();
+    // The copy is user-facing: it says generation needs a model and
+    // what the person can do instead. It used to name a `generate`
+    // function and a parameter, which is developer-facing prose in a
+    // user-facing surface.
+    expect(screen.getByText(/Generating needs a model/)).toBeDefined();
+    expect(screen.getByText(/paste a Form.io schema/i)).toBeDefined();
   });
 
   it('validates a pasted schema and reports problems', async () => {
@@ -129,14 +134,16 @@ describe('FormStudio', () => {
   it('renders the preview of the selected form', async () => {
     render(<FormStudio store={createMemoryStore(registryWithOneForm())} registryName="Test" />);
 
-    // The preview renders the form's own title and fields.
-    expect(await screen.findByRole('heading', { name: 'Race Registration' })).toBeDefined();
+    // The preview renders the form's own fields. The preview
+    // SUPPRESSES the renderer's title, so the only heading called
+    // "Race Registration" is the studio's h1.
+    expect(await screen.findByRole('heading', { name: 'Race Registration', level: 1 })).toBeDefined();
     expect(screen.getByLabelText(/First Name/)).toBeDefined();
   });
 
   it('shows the template picker with swatches', async () => {
     render(<FormStudio store={createMemoryStore(registryWithOneForm())} registryName="Test" />);
-    await screen.findByRole('heading', { name: 'Race Registration' });
+    await screen.findByRole('heading', { name: 'Race Registration', level: 1 });
     const aside = document.querySelector('.fx-studio__aside')!;
     expect(within(aside as HTMLElement).getByRole('radiogroup', { name: 'Template' })).toBeDefined();
   });
@@ -160,7 +167,7 @@ describe('the clean rendering option', () => {
 
   it('the studio preview carries no authoring controls either', async () => {
     render(<FormStudio store={createMemoryStore(registryWithOneForm())} registryName="Test" />);
-    await screen.findByRole('heading', { name: 'Race Registration' });
+    await screen.findByRole('heading', { name: 'Race Registration', level: 1 });
 
     // The preview region has the form, but the management controls live
     // outside it. The preview is the same component the clean renderer uses.

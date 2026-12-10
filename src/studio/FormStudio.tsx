@@ -407,33 +407,71 @@ export function FormStudio({
         </nav>
 
         <main className="fx-studio__main">
-          <div className="fx-studio__modes" role="tablist" aria-label="Authoring method">
-            {(['paste', 'freeform', 'generate'] as const).map((value) => (
+          {/*
+            THE TWO EDITORS, AND THE GENERATOR, ARE NOT PEERS.
+
+            "Paste JSON" and "Freeform" are two editors for the SAME
+            form - a person can move between them and work on the
+            same thing. "Generate with AI" is not an editor at all: it
+            is a way to START a form, and what it produces is then
+            edited in one of the other two.
+
+            They used to sit in one strip of three tabs, which said
+            they were three ways to do one thing. The generator is now
+            set apart from the two editors, and labelled as the
+            starting point it is.
+
+            The generator stays a tab - it swaps the panel, like the
+            other two - but it sits to the RIGHT of a separator, so the
+            strip reads "two editors | a way to start".
+          */}
+          <div className="fx-studio__modes">
+            <div className="fx-studio__tabs" role="tablist" aria-label="Authoring method">
+              {(['paste', 'freeform'] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  id={`fx-tab-${value}`}
+                  aria-selected={mode === value}
+                  aria-controls={`fx-panel-${value}`}
+                  className={`fx-tab-button${mode === value ? ' fx-tab-button--active' : ''}`}
+                  onClick={() => {
+                    /*
+                     * Switching authoring method unmounts the current
+                     * editor, so the guard asks first when there is
+                     * unsaved work.
+                     *
+                     * This is the most likely accidental action in the
+                     * studio — a person clicks "Freeform" to see the
+                     * structured view of what they just pasted, and the
+                     * paste is gone.
+                     */
+                    confirmDiscard(() => setMode(value));
+                  }}
+                >
+                  {value === 'paste' ? 'Paste JSON' : 'Freeform'}
+                </button>
+              ))}
+            </div>
+
+            <span className="fx-studio__modes-separator" aria-hidden="true" />
+
+            <div className="fx-studio__tabs" role="tablist" aria-label="Start from a description">
               <button
-                key={value}
                 type="button"
                 role="tab"
-                id={`fx-tab-${value}`}
-                aria-selected={mode === value}
-                aria-controls={`fx-panel-${value}`}
-                className={`fx-tab-button${mode === value ? ' fx-tab-button--active' : ''}`}
+                id="fx-tab-generate"
+                aria-selected={mode === 'generate'}
+                aria-controls="fx-panel-generate"
+                className={`fx-tab-button fx-tab-button--generator${mode === 'generate' ? ' fx-tab-button--active' : ''}`}
                 onClick={() => {
-                  /*
-                   * Switching authoring method unmounts the current
-                   * editor, so the guard asks first when there is
-                   * unsaved work.
-                   *
-                   * This is the most likely accidental action in the
-                   * studio — a person clicks "Freeform" to see the
-                   * structured view of what they just pasted, and the
-                   * paste is gone.
-                   */
-                  confirmDiscard(() => setMode(value));
+                  confirmDiscard(() => setMode('generate'));
                 }}
               >
-                {value === 'paste' ? 'Paste JSON' : value === 'freeform' ? 'Freeform' : 'Generate with AI'}
+                Generate with AI
               </button>
-            ))}
+            </div>
           </div>
 
           <div
