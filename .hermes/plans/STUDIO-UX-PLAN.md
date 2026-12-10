@@ -46,7 +46,7 @@ else is about hierarchy, feedback, and one missing guard.
 | 7 | Polish | **done** | `f3d1858` |
 | 8 | The page itself | **done** | `157d072` |
 | 9a | The appearance - the theme/template seam | **done** | `eb5ab49` |
-| 9b | The centre pane | **pending** | — |
+| 9b | The centre pane | **done** | `f31d489` |
 | 9c | The catalogue's button contrast | **pending** | — |
 
 ---
@@ -1032,3 +1032,63 @@ surface that merely *exists* cannot pass it.
 Suite: **731 passed / 1 skipped / 47 files**. Typecheck: **0 errors**.
 Aggregate gate under `cmd.exe`: **12/12**.
 
+
+
+### 9.7 What 9a shipped — `eb5ab49`
+
+The appearance model. `FormDefinition` gained a `themeId` field, so a
+theme and a template are two things rather than two writers of one
+field. `src/studio/appearance.ts` owns the resolution; the theme
+picker writes `themeId`, the template picker writes `templateId`, and
+the two combine in either order.
+
+Every preview surface now receives the theme: the centre live preview
+(the `FormRenderer` theme prop), the Layout page preview (previously
+`previewDocument(html, title)` with no theme - always the light
+default), and the published document (`PublishPanel` resolved the
+template from `availableTemplates`, which holds only the user's own
+templates, so a catalogue theme id resolved to `undefined`).
+
+The CLI (`scripts/publish-form.mjs`) already resolved catalogue themes
+correctly; the studio now matches it, so the same theme publishes the
+same way from either entry point.
+
+Gate: `scripts/studio-appearance.py` (16 checks), wired into the
+aggregate. Unit tests: `tests/studio-appearance.test.ts` (9).
+
+Mutation proof: M1 the Layout preview drops the theme (2 red), M2 the
+publish panel resolves from the user's list only (2 red), M3 the
+catalogue picker writes `templateId` again (5 red).
+
+### 9.8 What 9b shipped — `f31d489`
+
+The centre column. It was a side-by-side split — 616 px of editor
+beside a 288 px preview — so the studio's primary surface was its
+smaller one, and the Layout panel's secondary page preview (346 px)
+was WIDER than the primary. The mode switcher was a permanent
+full-width band above the column.
+
+Now: the preview is at the TOP of the centre column at 920 px; the
+editor is beneath it and scrolls inside itself; the mode switcher is
+the editor's own header at 349 px; and the Layout page preview is in
+the centre column at 886 px, appearing when the Layout section is
+being inspected.
+
+Both previews render through one implementation,
+`src/studio/PageLayoutPreview.tsx`, which uses the published
+document's engine.
+
+The stacking cost was measured, not assumed: the preview's growth put
+the editor's unsaved-changes banner 27 px outside the visible column.
+The preview is capped at 42vh and scrolls internally; the editor takes
+the rest and scrolls internally. The banner's VISIBILITY is a gate
+check, because "the banner exists" is not "the banner can be seen".
+
+Gates: `scripts/studio-centre-column.py` (22 checks), wired into the
+aggregate; the save-state gate gained a visibility check. Unit tests:
+`tests/studio-centre-column.test.ts` (7).
+
+Mutation proof: M1 the work column loses its height constraint (the
+banner is present but not visible — 1 red), M2 the page preview goes
+back to the inspector column (3 red), M3 the preview loses its height
+cap (2 red).

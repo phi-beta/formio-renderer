@@ -570,6 +570,99 @@ the things a browser gate cannot see.
 
 ---
 
+## Phase 9b: the centre column, and the page preview
+
+Findings 27-31. The defect set was the same three the second review
+pass named, and they turned out to be one defect wearing three
+costumes.
+
+### 27. The preview was the studio's SMALLER surface
+
+**Measured (2026-12-10, before the fix):**
+
+| surface | size |
+|---|---|
+| centre live preview | **288 x 536 px** |
+| centre editor column | 616 px wide |
+| aside Layout page preview | **346 x 220 px** |
+
+The studio exists to show you what you are making. That preview was
+288 px wide, in a 920 px column, beside a 616 px editor. And the
+Layout panel's own page preview - a secondary surface - was **346 px,
+58 px wider than the primary one**. The hierarchy was inverted on
+screen.
+
+**Now:** the preview is **920 x 420 px at the top of the centre
+column**, the widest thing on the page. The editor is beneath it and
+scrolls inside itself.
+
+### 28. Stacking the preview pushed the unsaved-changes warning out of sight
+
+This is the cost of the fix, and it was not visible until it was
+measured.
+
+The editor's action area - the unsaved-changes banner and the Save
+button - sits at the BOTTOM of the editor, directly above the button
+it describes. That is correct: it belongs next to the thing it is
+about. But with the preview above it and sized by its content, the
+editor was pushed out of the visible column:
+
+```
+banner y=988 h=31 | column y=114 h=992   -> 27 px outside the column
+```
+
+A warning nobody can see is not a warning. So the preview is capped
+at **42vh** and scrolls internally, the editor takes the remainder
+and scrolls internally, and the banner's **visibility** is now a gate
+check - because "the banner exists" is not "the banner can be seen".
+
+The preview is also no longer `position: sticky`. That was from the
+side-by-side era, when it sat beside the editor and stuck while the
+editor scrolled. Stacked above the editor, sticky made it **overlap**
+the editor: the preview ended at y = 551 while the editor started at
+y = 470.
+
+### 29. The mode switcher was a permanent band over the focal area
+
+"Paste JSON | Freeform | Generate with AI" sat in a full-width row
+above the whole centre column, permanently, to choose between three
+ways of doing one thing.
+
+It now lives in the **editor panel's own header**, directly above
+the editor it selects - so the relationship is spatial rather than
+something the eye has to work out across the column. It is **349 px**
+instead of the full column width.
+
+The header that carries it was **588 px tall**, because it also
+wrapped the editor's content. It is now **46 px**.
+
+### 30. The Layout page preview was in the wrong column
+
+The Layout section carried its own page preview, in the inspector
+column, at 346 px. It is a genuinely different surface from the live
+preview - the live preview is the interactive form, the page preview
+is the PAGE AROUND the form - so it cannot be merged with the live
+preview. But it can be **moved to where the person is already
+looking**.
+
+It now renders in the centre column, at **886 px**, beside the live
+preview, and appears when the Layout section is the one being
+inspected.
+
+Both previews now render through **one** implementation,
+`PageLayoutPreview`, which uses the same engine as the published
+output. Two copies is how the copy in the inspector column came to
+ignore the theme and show a white page beside a dark form (finding 22).
+
+### 31. The inspector column's Design tab was showing the template catalogue at 384 px
+
+Not a defect - a note. The right column measures 380 px, the
+Layout page preview measured 346 px, and the catalogue's swatch grid
+fits comfortably at that width. Nothing here needed changing; it is
+recorded so the next pass does not re-measure it.
+
+---
+
 ## A third review: the APPEARANCE, and the centre pane
 
 The second pass was asked for three things specifically: that the themes and
@@ -710,10 +803,10 @@ promises an action and performs a filter.
 
 ## Where it ended up
 
-**Twenty-six findings. Twenty-five fixed; one recorded and left open with
-its reason.** The studio was reviewed three times: once for its
-information architecture (findings 1–15), once for its **page** (16–20),
-and once for its **appearance** (21–26).
+**Thirty-one findings. Thirty fixed; one recorded and left open with its
+reason.** The studio was reviewed three times: once for its information
+architecture (findings 1–15), once for its **page** (16–20), and once for
+its **appearance and its centre column** (21–31).
 
 ### The appearance findings (21–26)
 
@@ -724,7 +817,23 @@ and once for its **appearance** (21–26).
 | The published document | `#f7f8fa` — the theme was silently dropped | `#000f20` — the theme survives publication |
 | The studio vs the CLI | the same theme published **two different ways** | one resolver; they agree |
 | The primary button | **146 of 306 themes fail WCAG AA** (white-on-cyan = 1.81:1) | **still 146** — see below |
-| The preview hierarchy | the secondary preview **346 px** vs the primary **288 px** | see finding 25 |
+| The preview hierarchy | the secondary preview **346 px** vs the primary **288 px** | the preview is **920 px**, at the top of the centre column |
+
+### The centre-column findings (27–31)
+
+| | Before | After |
+|---|---|---|
+| The live preview | **288 px** in a 920 px column | **920 px**, at the top of the column |
+| The mode switcher | a permanent full-width band above the column | **349 px**, in the editor's own header |
+| The Layout page preview | **346 px**, in the inspector column | **886 px**, in the centre column |
+| The unsaved-changes banner | **27 px outside the visible column** | visible; its visibility is a gate check |
+| The editor panel header | **588 px** tall (it wrapped the content) | **46 px** |
+
+The stacking cost was real and was measured rather than assumed: with
+the preview above the editor, the editor's action area — the banner
+that warns about unsaved work, and the Save button — fell below the
+fold. The preview is capped at 42vh and scrolls internally; the editor
+takes the rest and scrolls internally.
 
 ### The one that is not closed
 
@@ -744,12 +853,12 @@ of them here.
 
 ### The verification
 
-**731 tests passed / 1 skipped / 47 files**; typecheck 0; a11y 10/10
-across five surfaces; the aggregate browser gate **12/12** under
+**741 tests passed / 1 skipped / 49 files**; typecheck 0; a11y 10/10
+across five surfaces; the aggregate browser gate **13/13** under
 `cmd.exe` — the harness the goal itself runs.
 
-The new appearance gate is **16 checks** and was proven against the
-defect in three directions, each reverted and each caught:
+The new appearance gate is **16 checks**, proven against the defect in
+three directions:
 
 | Mutation | Checks that went red |
 |---|---|
@@ -763,9 +872,19 @@ document. The gate asserts on **computed styles inside the frames**, not
 on the presence of an element, so a surface that merely *exists* cannot
 pass it.
 
+The new centre-column gate is **22 checks**, also proven three ways:
+
+| Mutation | Checks that went red |
+|---|---|
+| M1 — the work column loses its height constraint | **1** (the banner is present but NOT VISIBLE) |
+| M2 — the page preview goes back to the inspector column | **3** |
+| M3 — the preview loses its height cap | **2** |
+
 `tests/studio-appearance.test.ts` adds **9 unit tests** on the resolver
 itself — including the order-independence property and the rule that the
 theme must never change the template's layout options.
+`tests/studio-centre-column.test.ts` adds **7** on the centre column's
+structure.
 
 ### What did not change
 
