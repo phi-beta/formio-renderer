@@ -44,7 +44,11 @@ CHROMIUM = Path(
 STUDIO_URL = "http://127.0.0.1:5196/studio.html"
 
 # The groups the column is expected to have, in order.
-EXPECTED_GROUPS = ["Preview", "Theme", "Layout", "Publish", "Templates"]
+#
+# "Service" arrived in Phase 6: the operator's two token fields left
+# the publish panel and became a group of their own. It sits after
+# "Publish" because it is the group a person uses least.
+EXPECTED_GROUPS = ["Preview", "Theme", "Layout", "Publish", "Service", "Templates"]
 
 
 def main() -> int:
@@ -112,7 +116,7 @@ def main() -> int:
         titles = [g["title"] for g in groups]
         check(
             titles == EXPECTED_GROUPS,
-            "the column's groups are Preview, Theme, Layout, Publish, Templates",
+            "the column's groups are Preview, Theme, Layout, Publish, Service, Templates",
             f"got {titles}",
         )
 

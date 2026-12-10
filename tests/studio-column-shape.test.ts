@@ -74,11 +74,15 @@ describe("the right column's groups", () => {
     expect(readSource('studio/StudioGroup.tsx')).toMatch(/export function StudioGroup/);
   });
 
-  it('groups the column into Preview, Theme, Layout, Publish and Templates', () => {
+  it('groups the column into Preview, Theme, Layout, Publish, Service and Templates', () => {
     const stripped = stripComments(studio);
     const titles = [...stripped.matchAll(/<StudioGroup\s+title="([^"]+)"/g)].map((m) => m[1]!);
 
-    expect(titles).toEqual(['Preview', 'Theme', 'Layout', 'Publish', 'Templates']);
+    // Phase 6 adds "Service" - the operator's two tokens, which were
+    // buried in the publish panel. It sits after "Publish" because it
+    // is the group a person uses least: most forms are open, and
+    // most services are local with no token.
+    expect(titles).toEqual(['Preview', 'Theme', 'Layout', 'Publish', 'Service', 'Templates']);
   });
 
   it('puts the preview FIRST, before the theme catalogue', () => {

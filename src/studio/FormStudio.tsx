@@ -37,6 +37,7 @@ import { TemplateManager } from './TemplateManager.js';
 import { NewTemplateDialog } from './NewTemplateDialog.js';
 import { PageTemplateEditor } from './PageTemplateEditor.js';
 import { PublishPanel } from './PublishPanel.js';
+import { ServiceSettings } from './ServiceSettings.js';
 import { PreviewPane } from './PreviewPane.js';
 import { StudioGroup } from './StudioGroup.js';
 import type { FormDefinition } from '../core/registry/registry.js';
@@ -667,11 +668,32 @@ export function FormStudio({
                   }}
                   baseUrl={serviceUrl}
                   serviceToken={serviceToken}
-                  onServiceTokenChange={setServiceToken}
                   formToken={formToken}
+                />
+              </StudioGroup>
+              {/*
+                THE SERVICE SETTINGS.
+
+                The two tokens are the operator's, not the form's, so
+                they live in their own group rather than inside the
+                publish panel - where a person authoring a form would
+                have had to read three paragraphs about publishing to
+                find them, and where they had no reason to be.
+
+                The group is LAST because it is the one a person uses
+                least: most forms are open, and most services are
+                local with no token. Someone who needs it knows to
+                look for it; someone who does not is not interrupted.
+              */}
+              <StudioGroup title="Service" level={2}>
+                <ServiceSettings
+                  serviceToken={serviceToken}
+                  formToken={formToken}
+                  onServiceTokenChange={setServiceToken}
                   onFormTokenChange={setFormToken}
                 />
               </StudioGroup>
+
             </>
           ) : null}
 

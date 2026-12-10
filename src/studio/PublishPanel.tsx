@@ -65,10 +65,18 @@ export interface PublishPanelProps {
    * place a static document can carry a value.
    */
   formToken?: string | undefined;
-  /** Called when the form token changes. */
-  onFormTokenChange: (token: string) => void;
-  /** Called when the service token changes. */
-  onServiceTokenChange: (token: string) => void;
+  /**
+   * Called when the form token changes.
+   *
+   * Phase 6 moved the token FIELDS out of this panel into the
+   * "Service" group, so this panel no longer edits them. The
+   * handler stays on the props because the panel still OWNS the
+   * tokens' lifetime in the studio's session - but the fields that
+   * change them now live in `ServiceSettings`.
+   */
+  onFormTokenChange?: (token: string) => void;
+  /** Called when the service token changes. See `onFormTokenChange`. */
+  onServiceTokenChange?: (token: string) => void;
 }
 
 /** The publish panel. */
@@ -81,8 +89,6 @@ export function PublishPanel({
   baseUrl,
   serviceToken,
   formToken,
-  onServiceTokenChange,
-  onFormTokenChange,
 }: PublishPanelProps): ReactNode {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -207,39 +213,26 @@ export function PublishPanel({
         not hierarchy. The group owns the heading.
       */}
 
-      <label className="fx-field">
-        <span className="fx-label">Form token (optional)</span>
-        <input
-          className="fx-input"
-          type="password"
-          value={formToken ?? ''}
-          onChange={(event) => onFormTokenChange(event.target.value)}
-          placeholder="leave empty for an open form"
-          autoComplete="off"
-        />
-        <span className="fx-hint">
-          A form with a token is private: only a submission carrying it is
-          accepted. It travels in the published document&rsquo;s link, so share
-          that link carefully.
-        </span>
-      </label>
+      {/*
+        THE TWO TOKENS ARE NOT HERE ANY MORE.
 
-      <label className="fx-field">
-        <span className="fx-label">Service token (optional)</span>
-        <input
-          className="fx-input"
-          type="password"
-          value={serviceToken ?? ''}
-          onChange={(event) => onServiceTokenChange(event.target.value)}
-          placeholder="the service's own token, if it has one"
-          autoComplete="off"
-        />
-        <span className="fx-hint">
-          A service with a token guards the endpoint that publishes forms.
-          The token is kept for this session only &mdash; it is never written
-          to storage.
-        </span>
-      </label>
+        They were in the middle of this panel, above three paragraphs
+        about what a published form is. They are the OPERATOR's
+        settings - the studio operator's and the service operator's -
+        not the form's, and a person authoring a form should not have
+        to read three paragraphs about the difference between a
+        service token and a form token to find the publish button.
+
+        They now live in their own "Service" group, in
+        `ServiceSettings.tsx`. The panel still READS both tokens - it
+        needs the form token to build the action URL and the service
+        token to present to the publish endpoint - so the props are
+        unchanged. Only WHERE the fields are has moved.
+
+        The security model is unchanged: the service token is still
+        session-only and never written to storage, and the form token
+        still travels in the published document's action URL.
+      */}
 
       <p className="fx-publish__note">
         A published form is a static document. It carries no runtime, so it can be

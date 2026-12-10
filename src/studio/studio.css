@@ -764,6 +764,20 @@
   font-weight: 500;
 }
 
+/*
+  THE SERVICE SETTINGS.
+
+  The two operator tokens. They are plain fields, so the only thing
+  they need is a little breathing room from the group above - they
+  are a separate concern and should not read as a continuation of
+  whatever came before them.
+*/
+.fx-service-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
 /* The authoring area. */
 
 .fx-tab-button {
