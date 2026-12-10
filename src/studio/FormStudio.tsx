@@ -40,6 +40,7 @@ import { PublishPanel } from './PublishPanel.js';
 import { ServiceSettings } from './ServiceSettings.js';
 import { PreviewPane } from './PreviewPane.js';
 import { StudioGroup } from './StudioGroup.js';
+import { resolveFormAppearance } from './appearance.js';
 import type { FormDefinition } from '../core/registry/registry.js';
 import type { FormStore } from '../core/registry/store.js';
 import type { TemplateStore } from '../core/registry/template-store.js';
@@ -293,6 +294,28 @@ const [inspectorSection, setInspectorSection] = useState<InspectorSection>('desi
   const selected = useMemo(
     () => registry.forms.find((form) => form.id === selectedId),
     [registry.forms, selectedId],
+  );
+
+  /*
+   * THE APPEARANCE.
+   *
+   * The form's theme and the form's template are two fields, and
+   * they are resolved TOGETHER - once, here - so that every surface
+   * shows the same form. The live preview, the page preview, the
+   * publish panel and the command line all read this one value.
+   *
+   * Before this, the theme picker and the template picker both wrote
+   * `templateId`, so whichever was clicked last silently replaced the
+   * other, and the publish panel looked the template up in the USER's
+   * list only - which meant a catalogue theme produced an unthemed
+   * published document.
+   */
+  const appearance = useMemo(
+    () =>
+      selected
+        ? resolveFormAppearance(selected, availableTemplates)
+        : { themeId: undefined, template: undefined, followsCatalogueTheme: false },
+    [selected, availableTemplates],
   );
 
   // Select the first form when the registry loads, so the studio never
@@ -726,8 +749,8 @@ const [inspectorSection, setInspectorSection] = useState<InspectorSection>('desi
                         onBrandChange={setCatalogueBrand}
                         mode={catalogueMode}
                         onModeChange={setCatalogueMode}
-                        onChange={(templateId) => {
-                          void registry.update(selected.id, { templateId });
+                        onChange={(themeId) => {
+                          void registry.update(selected.id, { themeId });
                         }}
                       />
 
@@ -761,6 +784,7 @@ const [inspectorSection, setInspectorSection] = useState<InspectorSection>('desi
                     <StudioGroup title="Layout" level={3}>
                       <PageTemplateEditor
                         form={selected}
+                        theme={appearance.template?.tokens}
                         onChange={(pageTemplate) => {
                           void registry.update(selected.id, { pageTemplate });
                         }}
@@ -785,9 +809,7 @@ const [inspectorSection, setInspectorSection] = useState<InspectorSection>('desi
                     <StudioGroup title="Publish" level={3}>
                       <PublishPanel
                         form={selected}
-                        template={availableTemplates.find(
-                          (candidate) => candidate.id === selected.templateId,
-                        )}
+                        template={appearance.template}
                         pageTemplates={PAGE_TEMPLATES}
                         pageTemplateId={selected.pageTemplate}
                         onPageTemplateChange={(pageTemplate) => {

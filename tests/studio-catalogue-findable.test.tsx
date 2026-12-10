@@ -42,10 +42,16 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { CataloguePicker } from '../src/studio/CataloguePicker.js';
 import type { FormDefinition } from '../src/core/registry/registry.js';
 
+/*
+ * The form carries a catalogue THEME, so the field is `themeId` -
+ * the theme and the template are separate fields, and the catalogue
+ * picker writes the theme one.
+ */
 const FORM = {
   id: 'form-1',
   name: 'Race Registration',
-  templateId: 'catalogue:nq:arctic:light',
+  templateId: 'noetroniq-light',
+  themeId: 'catalogue:nq:arctic:light',
 } as FormDefinition;
 
 /** Every theme swatch in the DOM, whether or not its family is open. */

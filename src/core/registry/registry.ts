@@ -33,6 +33,22 @@ export interface FormDefinition {
   /** The template id used to render this form. */
   templateId: string;
   /**
+   * The catalogue theme id this form uses, if any.
+   *
+   * This is a DIFFERENT thing from `templateId`, and the two used to
+   * be the same field - which meant the theme picker and the template
+   * picker were two writers of one value, and whichever was clicked
+   * last silently discarded the other.
+   *
+   * `themeId` names the catalogue THEME - the colours.
+   * `templateId` names the TEMPLATE - the layout options, and the
+   * base the theme's colours are applied over.
+   *
+   * `undefined` means "no catalogue theme"; the template's own
+   * colours are then used as they are.
+   */
+  themeId?: string | undefined;
+  /**
    * The page template that lays the form out.
    *
    * This is a DIFFERENT thing from `templateId`. `templateId` selects

@@ -31,10 +31,10 @@ import type { FormTemplate } from '../core/theme/theme.js';
 
 /** Props for the catalogue picker. */
 export interface CataloguePickerProps {
-  /** The form whose template is being picked. */
-  form: { templateId: string };
-  /** Called with the chosen template id. */
-  onChange: (templateId: string) => void;
+  /** The form whose theme is being picked. */
+  form: { themeId?: string | undefined };
+  /** Called with the chosen catalogue theme id. */
+  onChange: (themeId: string) => void;
   /** The field label. */
   label?: string;
   /**
@@ -103,7 +103,7 @@ export function CataloguePicker({
 
   // The theme the form is actually wearing, if it is wearing one from
   // the catalogue.
-  const active = catalogueThemeForId(form.templateId);
+  const active = catalogueThemeForId(form.themeId);
 
   // Follow the form. If it is wearing a catalogue theme, the picker
   // shows that theme's brand and mode - otherwise the grid would show
@@ -296,7 +296,7 @@ export function CataloguePicker({
           screen reader announces it.
         */
         const searching = query.trim() !== '';
-        const holdsCurrent = bucket.some((template) => template.id === form.templateId);
+        const holdsCurrent = bucket.some((template) => template.id === form.themeId);
         const open = searching || holdsCurrent || openFamilies.has(hue);
         const panelId = `fx-catalogue-family-${hue}`;
 
@@ -340,7 +340,7 @@ export function CataloguePicker({
               hidden={!open}
             >
               {bucket.map((template) => {
-                const selected = template.id === form.templateId;
+                const selected = template.id === form.themeId;
                 return (
                   <label
                     key={template.id}

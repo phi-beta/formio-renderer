@@ -13,7 +13,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { FormRenderer } from '../react/FormRenderer.js';
 import type { FormDefinition } from '../core/registry/registry.js';
 import type { FormTemplate } from '../core/theme/theme.js';
-import { resolveStudioTemplate } from './resolveTemplate.js';
+import { resolveFormAppearance } from './appearance.js';
 
 /** Props for the preview pane. */
 export interface PreviewPaneProps {
@@ -29,8 +29,15 @@ export interface PreviewPaneProps {
 export function PreviewPane({ form, templates, onSubmit }: PreviewPaneProps): ReactNode {
   const [submitted, setSubmitted] = useState<Record<string, unknown> | undefined>(undefined);
 
-  const template = useMemo(
-    () => resolveStudioTemplate(form, templates),
+  /*
+   * The theme and the template are resolved together, through the
+   * appearance model. Resolving the template alone would drop the
+   * theme whenever the two disagreed - which is what made the studio
+   * show a light preview for a form the person had given a dark
+   * theme.
+   */
+  const { template } = useMemo(
+    () => resolveFormAppearance(form, templates),
     [form, templates],
   );
 

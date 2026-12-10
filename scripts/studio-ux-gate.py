@@ -179,6 +179,7 @@ def main() -> int:
                     ("scripts/studio-service-settings.py", "the service-settings gate"),
                     ("scripts/studio-polish.py", "the polish gate"),
                     ("scripts/studio-page-layout.py", "the page-layout gate"),
+                    ("scripts/studio-appearance.py", "the appearance gate"),
                 ]
                 for rel, label in gates:
                     p = ROOT / rel

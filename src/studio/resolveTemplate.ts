@@ -50,6 +50,11 @@ function applyCatalogueOverride(template: FormTemplate): FormTemplate {
 /**
  * The template a form renders with.
  *
+ * The theme and the template are combined by `resolveAppearance`, in
+ * `appearance.ts` - the single place the two are reconciled, so the
+ * live preview, the page preview, the publish panel and the command
+ * line cannot disagree about what a form looks like.
+ *
  * @param form - the form.
  * @param templates - the user templates.
  * @returns the resolved template.

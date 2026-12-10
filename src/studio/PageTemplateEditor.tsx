@@ -23,6 +23,7 @@ import { renderForm } from '../core/template/render-form.js';
 import { previewDocument } from '../core/publish/publish.js';
 import { resolvePageTemplate, PAGE_TEMPLATES } from '../core/template/page-templates.js';
 import type { FormDefinition } from '../core/registry/registry.js';
+import type { ThemeTokens } from '../core/theme/theme.js';
 
 /**
  * The title to put on the preview document.
@@ -47,6 +48,15 @@ export interface PageTemplateEditorProps {
   onChange: (source: string | undefined) => void;
   /** The id prefix for the preview. */
   idPrefix?: string;
+  /**
+   * The theme the preview renders in.
+   *
+   * Without it the preview is always the library's default light
+   * tokens, which is how a person could apply a dark theme in the
+   * Design section and see a white page preview in the Layout
+   * section - two renderings of the same form, disagreeing.
+   */
+  theme?: ThemeTokens | undefined;
 }
 
 /**
@@ -60,6 +70,7 @@ export function PageTemplateEditor({
   form,
   onChange,
   idPrefix = 'preview',
+  theme,
 }: PageTemplateEditorProps): ReactNode {
   const [custom, setCustom] = useState(false);
 
@@ -76,7 +87,7 @@ export function PageTemplateEditor({
       // stylesheet, so the author would see the template's structure
       // but not how it would actually look.
       return {
-        html: previewDocument(result.html, previewTitle(form.schema)),
+        html: previewDocument(result.html, previewTitle(form.schema), theme),
         unsupported: result.unsupported,
         error: undefined,
       };
@@ -87,7 +98,7 @@ export function PageTemplateEditor({
         error: error instanceof Error ? error.message : String(error),
       };
     }
-  }, [form.schema, source, idPrefix]);
+  }, [form.schema, source, idPrefix, theme]);
 
   return (
     <section className="fx-page-template" aria-label="Page template">
