@@ -52,7 +52,7 @@ export const DEFAULT_PAGE_TEMPLATE: PageTemplate = {
   </header>
 
   <div class="fx-page__body">
-    [% FOREACH field IN form.inputs %]
+    [% FOREACH field IN currentPage.fields %]
     <div class="fx-page__slot">
       [% field field.key %]
     </div>
@@ -90,7 +90,7 @@ export const NAVIGATED_PAGE_TEMPLATE: PageTemplate = {
         <h1 class="fx-page__title">[% title %]</h1>
       </header>
       <div class="fx-page__body">
-        [% FOREACH field IN form.inputs %]
+        [% FOREACH field IN currentPage.fields %]
         <div class="fx-page__slot">
           [% field field.key %]
         </div>
@@ -120,7 +120,7 @@ export const SECTIONED_PAGE_TEMPLATE: PageTemplate = {
   </header>
 
   <div class="fx-page__body">
-    [% FOREACH field IN form.inputs %]
+    [% FOREACH field IN currentPage.fields %]
     <section class="fx-page__section">
       [% field field.key %]
     </section>
@@ -150,14 +150,14 @@ export const WIZARD_PAGE_TEMPLATE: PageTemplate = {
   description: 'One page at a time, with the form fields of the current page.',
   source: `<article class="fx-page fx-page--wizard">
   <header class="fx-page__header">
-    <h1 class="fx-page__title">[% title %]</h1>
+    <h1 class="fx-page__title">[% currentPage.title %]</h1>
     [% IF isWizard %]
     <p class="fx-page__progress" role="status">Step [% pageNumber %] of [% pageCount %]</p>
     [% END %]
   </header>
 
   <div class="fx-page__body">
-    [% FOREACH field IN form.inputs %]
+    [% FOREACH field IN currentPage.fields %]
     <div class="fx-page__slot">
       [% field field.key %]
     </div>

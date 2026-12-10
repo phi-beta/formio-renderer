@@ -211,7 +211,12 @@ describe('the outline no longer lies', () => {
     // document is about.
     const studio = stripComments(readSource('studio/FormStudio.tsx'));
 
-    expect(studio).toMatch(/<h1 className="fx-studio__title">\{selected \? selected\.name/);
+    // The title has THREE states now: the form being edited, the
+    // studio's own name, and "New form" when the person is starting
+    // one. The form's name is still the first case - it is the case
+    // that matters, because it names the document's subject.
+    expect(studio).toMatch(/<h1 className="fx-studio__title">/);
+    expect(studio).toMatch(/startingNew \? 'New form' : selected \? selected\.name/);
   });
 
   it('no heading in the studio skips a level', () => {

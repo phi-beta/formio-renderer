@@ -129,11 +129,19 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
     const parts: string[] = [];
     parts.push(`<div class="fx-field${a11y.invalid ? ' fx-field--invalid' : ''}" data-fx-type="${escape(node.type)}" data-fx-key="${escape(key)}">`);
 
-    parts.push(
-      `<label class="fx-label" for="${escape(a11y.inputId)}">${escape(a11y.label)}${
-        required ? '<span class="fx-required" aria-hidden="true"> *</span>' : ''
-      }</label>`,
-    );
+    // A group of choices carries its label on the fieldset's LEGEND,
+    // not on a label bound to an input - there is no single input for
+    // the group to label. Emitting both repeats the question twice in
+    // the rendered document, and the second copy is the legend the
+    // screen reader already announces as the group's name.
+    const isChoiceGroup = node.type === 'radio' || node.type === 'selectboxes';
+    if (!isChoiceGroup) {
+      parts.push(
+        `<label class="fx-label" for="${escape(a11y.inputId)}">${escape(a11y.label)}${
+          required ? '<span class="fx-required" aria-hidden="true"> *</span>' : ''
+        }</label>`,
+      );
+    }
 
     if (a11y.help) {
       parts.push(`<p class="fx-help" id="${escape(a11y.helpId!)}">${escape(a11y.help)}</p>`);
@@ -198,7 +206,11 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
         // is its own input. The group's id is what the control is
         // described by.
         const groupId = `${a11y.inputId}-group`;
-        const legend = `<legend class="fx-label">${escape(a11y.label)}</legend>`;
+        // The legend IS the group's label, so it carries the required
+        // marker too - the outer label is not emitted for a group.
+        const legend = `<legend class="fx-label">${escape(a11y.label)}${
+          required ? '<span class="fx-required" aria-hidden="true"> *</span>' : ''
+        }</legend>`;
         const choices = node.options
           .map((option, index) => {
             const optionId = `${a11y.inputId}-${index}`;

@@ -164,7 +164,14 @@ export function publishDocument(options: PublishOptions): PublishResult {
     if (hasSubmission && (!('valid' in rendered) || !rendered.valid)) {
       valid = false;
     }
-    const heading = pageCount > 1 ? `<h2 class="fx-page__subtitle">${escapeForHtml(pageTitle(schema, index))}</h2>` : '';
+    // The PAGE'S OWN TITLE is the heading for a multi-page document.
+    //
+    // The page template renders it as the page's <h1>, so adding a
+    // heading here as well would print the same title twice on every
+    // page - once as the page's heading and once as a subtitle above
+    // it. A single-page document has one heading, which its own
+    // template supplies, so it gets none here either.
+    const heading = '';
     sections.push(
       `<section class="fx-page__section" data-page="${index}">${heading}${rendered.html}</section>`,
     );
@@ -513,25 +520,6 @@ function countPages(schema: unknown): number {
       (component as { type?: unknown }).type === 'panel',
   );
   return Math.max(1, panels.length);
-}
-
-/** The title of a wizard's page. */
-function pageTitle(schema: unknown, index: number): string {
-  if (typeof schema !== 'object' || schema === null) return `Page ${index + 1}`;
-  const components = (schema as { components?: unknown }).components;
-  if (!Array.isArray(components)) return `Page ${index + 1}`;
-  const panels = components.filter(
-    (component) =>
-      typeof component === 'object' &&
-      component !== null &&
-      (component as { type?: unknown }).type === 'panel',
-  );
-  const panel = panels[index];
-  if (panel && typeof panel === 'object' && panel !== null) {
-    const title = (panel as { title?: unknown }).title;
-    if (typeof title === 'string' && title.length > 0) return title;
-  }
-  return `Page ${index + 1}`;
 }
 
 /**

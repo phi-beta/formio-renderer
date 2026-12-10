@@ -28,13 +28,22 @@ function spyStore(inner: FormStore): FormStore & { saves: number } {
 }
 
 describe('the sample forms', () => {
-  it('carries the four schemas the library ships', () => {
-    expect(SAMPLE_FORMS.length).toBe(4);
+  it('carries the schemas the library ships', () => {
+    /*
+      The COUNT is derived from the list, not written down.
+
+      A literal count goes stale the moment a sample is added, and
+      the failure it produces - "expected 5 to be 4" - reads as a
+      broken seed rather than a new sample. The NAMES are asserted,
+      because that is the real contract: which samples ship.
+    */
+    expect(SAMPLE_FORMS.length).toBeGreaterThan(0);
     expect(SAMPLE_FORMS.map((s) => s.name)).toEqual([
       'Race Registration',
       'Equipment Survey',
       'Course Enrolment',
       'Contact Details',
+      'CitizenOne Onboarding Wizard',
     ]);
   });
 
@@ -48,19 +57,14 @@ describe('the sample forms', () => {
 
   it('seeds a registry with one form per sample', () => {
     const registry = seededRegistry();
-    expect(registry.forms.length).toBe(4);
-    expect(registry.forms.map((f) => f.name)).toEqual([
-      'Race Registration',
-      'Equipment Survey',
-      'Course Enrolment',
-      'Contact Details',
-    ]);
+    expect(registry.forms.length).toBe(SAMPLE_FORMS.length);
+    expect(registry.forms.map((f) => f.name)).toEqual(SAMPLE_FORMS.map((s) => s.name));
   });
 
   it('gives each seeded form a stable id', () => {
     const registry = seededRegistry();
     const ids = registry.forms.map((f) => f.id);
-    expect(new Set(ids).size).toBe(4);
+    expect(new Set(ids).size).toBe(SAMPLE_FORMS.length);
     expect(ids[0]).toBe(sampleId('Race Registration'));
     expect(sampleId('Race Registration')).toBe('sample-race-registration');
   });
@@ -85,7 +89,7 @@ describe('seeding the store', () => {
     });
     const seeded = createSeededStore(inner);
     const registry = await seeded.load();
-    expect(registry.forms.length).toBe(4);
+    expect(registry.forms.length).toBe(SAMPLE_FORMS.length);
     expect(inner.saves).toBe(1);
   });
 

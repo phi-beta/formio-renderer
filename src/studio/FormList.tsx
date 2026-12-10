@@ -19,20 +19,58 @@ export interface FormListProps {
   onSelect: (id: string) => void;
   /** Called when a form is deleted. */
   onDelete: (id: string) => void;
+  /**
+   * Called when the person asks to start a new form.
+   *
+   * The list does not create the form. The studio owns the selection,
+   * so the studio owns what "new" means - which is the editor's
+   * empty state, where the paste path saves a new definition.
+   */
+  onCreate: () => void;
 }
 
 /** The list of forms. */
-export function FormList({ forms, selectedId, onSelect, onDelete }: FormListProps): ReactNode {
+export function FormList({ forms, selectedId, onSelect, onDelete, onCreate }: FormListProps): ReactNode {
   const [pendingDelete, setPendingDelete] = useState<string | undefined>(undefined);
   // Which form's action menu is open, if any.
   const [menuOpen, setMenuOpen] = useState<string | undefined>(undefined);
 
+  /*
+   * THE NEW-FORM BUTTON IS ABOVE THE LIST, AND IT IS ALWAYS THERE.
+   *
+   * There was no way to start a form. The studio opened on the FIRST
+   * form in the registry, and the editor's empty state - the one the
+   * paste path creates a form from - was therefore unreachable: a
+   * person could only ever EDIT something that already existed.
+   *
+   * The button sits above the list rather than inside it, so it is
+   * the same place whether the registry holds four forms or none, and
+   * so the list remains a list of FORMS rather than a list that also
+   * contains a way to make one.
+   */
+  const newFormButton = (
+    <button
+      type="button"
+      className="fx-button fx-button--secondary fx-button--small fx-form-list__new"
+      onClick={onCreate}
+    >
+      New form
+    </button>
+  );
+
   if (forms.length === 0) {
-    return <p className="fx-studio__empty">No forms yet.</p>;
+    return (
+      <div className="fx-form-list__new-slot">
+        {newFormButton}
+        <p className="fx-studio__empty">No forms yet.</p>
+      </div>
+    );
   }
 
   return (
-    <ul className="fx-form-list">
+    <>
+      {newFormButton}
+      <ul className="fx-form-list">
       {forms.map((form) => {
         const isSelected = form.id === selectedId;
         const isPendingDelete = pendingDelete === form.id;
@@ -135,6 +173,7 @@ export function FormList({ forms, selectedId, onSelect, onDelete }: FormListProp
           </li>
         );
       })}
-    </ul>
+      </ul>
+    </>
   );
 }

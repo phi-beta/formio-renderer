@@ -81,7 +81,13 @@ def main() -> int:
         page.wait_for_timeout(2500)
 
         # Select a form so every panel is present.
-        nav = page.locator("nav.fx-studio__nav button, nav button").first
+        #
+        # NOT "the first button in the nav": the form list now opens
+        # with a "New form" button above the forms, so the first button
+        # is that one, and clicking it puts the studio in its EMPTY
+        # state - where the catalogue panel does not exist. The
+        # selector has to name a FORM.
+        nav = page.locator("nav.fx-studio__nav button.fx-form-list__button, nav button.fx-form-list__button").first
         if nav.count() > 0:
             nav.click()
             page.wait_for_timeout(1200)

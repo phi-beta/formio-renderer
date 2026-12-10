@@ -49,6 +49,7 @@ else is about hierarchy, feedback, and one missing guard.
 | 9b | The centre pane | **done** | `f31d489` |
 | 9c | The catalogue's button contrast | **done** | `1f27948` |
 | 9d | The Layout tab's page-layout preview | **done** | see the commit |
+| 10 | New forms, and a wizard that renders | **done** | see the commit |
 
 ---
 

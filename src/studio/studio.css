@@ -693,6 +693,25 @@
   cursor: pointer;
 }
 
+/*
+  THE NEW-FORM BUTTON.
+
+  It sits above the list, so it is in the same place whether the
+  registry holds four forms or none. It is a full-width secondary
+  button, because it is the ONE thing in the sidebar a person who has
+  come to author something wants - and a small button tucked at the
+  top of a list of four forms reads as a filter control, which is
+  not what it does.
+*/
+.fx-form-list__new {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.fx-form-list__new-slot .fx-form-list__new {
+  margin-bottom: 12px;
+}
+
 /* The form list. */
 .fx-form-list {
   list-style: none;

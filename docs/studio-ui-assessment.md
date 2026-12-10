@@ -11,7 +11,8 @@ number below is a measurement; every claim is reproducible from the scripts in
 
 > **This verdict describes the studio as it was on 2026-12-10, BEFORE any
 > of the fixes.** It is kept as the record of the original review. The
-> current state is at the end of this document — twenty findings, all fixed.
+> current state is at the end of this document — thirty-six findings, all
+> fixed.
 
 The studio **works**. Every capability it claims is there, the create/rename/
 duplicate/delete loop is sound, the theme catalogue is genuinely excellent, and
@@ -1029,3 +1030,113 @@ first measurement compared rendered markup and called the feature working.
 The author's screen disagreed, and the screen was right. **A check that
 compares markup proves the markup changed; only a check that compares
 PAINT can prove the author can see it.**
+
+---
+
+## Finding 33 - There was no way to start a new form
+
+The studio had a **create** path - the registry's `createForm`, the
+store's `addForm`, and the paste editor's save - and **none of it was
+reachable**. The studio selected the first form on load, so the
+"no form selected" state (the state in which the paste editor creates a
+new form) never occurred. A person could edit, rename, duplicate and
+delete forms; they could not begin one.
+
+The studio's first-run state was supposed to be the empty editor, and
+the test suite asserted it - but the auto-select effect made the
+assertion unreachable in the running application.
+
+*Fixed*: a **New form** button at the head of the form list. It clears
+the selection, which puts the studio into the state it already had and
+already tested - the paste editor, with the form's name asked for. The
+paste path stays the escape hatch; nothing about it changed.
+
+The button carries `aria-describedby` pointing at a line that says what
+it does, so its purpose is announced rather than implied by its label.
+
+## Finding 34 - A wizard rendered every field on every page
+
+Importing a real seven-page wizard schema exposed a rendering bug that
+no single-page sample could have found. **All four page templates**
+iterated `form.inputs` - the flat list of every field in the form -
+rather than the fields on the page being rendered. On a single-page form
+the two are the same list, so the bug was invisible. On a wizard, every
+page emitted a slot for **every** field in the form.
+
+Measured on the published CitizenOne wizard (42 fields, 7 pages):
+
+| | Before | After |
+|---|---|---|
+| slots | **295** | **43** |
+| empty slots | **269** | 17 |
+| fields rendered | 25 | 25 |
+
+The 17 remaining empty slots are **correct**: those fields carry a
+`conditional` rule (`show when <other field> == "yes"`), so with no
+data they are legitimately not shown. The invariant is now *one slot per
+field on the page*, not *one field per slot*.
+
+*Fixed*: the templates iterate `currentPage.fields`.
+
+## Finding 35 - A wizard printed its form title on every page
+
+The wizard page template rendered `[% title %]` - the **form's** title -
+as the heading of **every** page, and the publisher added a second
+heading above it with the **page's** title. So each of the seven pages
+carried the form title twice, and the page title appeared *above* the
+heading that was supposed to be it.
+
+*Fixed*: the page template renders the **page's** title (`[% currentPage.title %]`)
+as the page's `<h1>`, and the publisher no longer adds a second heading.
+A single-page document is unchanged - its one heading comes from its own
+template.
+
+## Finding 36 - A choice group asked its question twice
+
+Every field was rendered with a `<label for="...">` carrying the
+field's question. A **radio group** and a **selectboxes** group have no
+single input for that label to bind to - their question belongs on the
+`<fieldset>`'s `<legend>`, which the renderer already emitted. Both
+were emitted, so the question appeared **twice** in the published
+document.
+
+*Fixed*: a choice group's label is its legend alone. The legend now
+carries the required marker, which the outer label used to carry.
+
+---
+
+## Where it ended up (Phase 10)
+
+| | |
+|---|---|
+| Sample forms | **5** (was 4) - the CitizenOne onboarding wizard is the fifth |
+| Wizard pages | **7**, each rendering its own fields |
+| Published wizard | **7 sections, 42 slots, 25 fields, 57 radios, 0 console errors** |
+| Page headings | **7 distinct `<h1>`**, one per page, no duplicates |
+| New-form path | a button at the head of the form list; the paste editor creates the form |
+| Suite | **771 pass / 1 skipped** (was 761) |
+| Aggregate gate | **16/16** (was 15) |
+| Accessibility | **10/10** |
+
+**The new gate**, `scripts/studio-new-form.py` (17 checks), proves that
+the New form button reaches the empty editor, that the wizard renders
+its fields, that the published wizard has one section per page and one
+slot per field, that each page carries its own title, and that a choice
+group asks its question once.
+
+**Five mutations**, each of which turns the suite or the gate red:
+
+| Mutation | Result |
+|---|---|
+| M1 - the templates iterate the flat field list again | **42 slots** on a 5-field page |
+| M2 - the "new form" state is snatched back by the auto-select | **2 failures** |
+| M3 - the New form button is removed | **5 failures** |
+| M4 - the duplicate group label is restored | the question appears **twice** |
+| M5 - the wizard page title reverts to the form title | the heading is the **form's** name |
+
+**The lesson.** *A sample that exercises one shape cannot find a bug in
+another shape.* Every sample in the studio was a single-page form, and
+the flat-field-list bug was invisible in all of them - the two lists are
+identical for a single page. The wizard found it, because a wizard is
+the first sample where they differ. **A corpus needs a member that
+stresses the dimension, or the checks that guard it are untested.**

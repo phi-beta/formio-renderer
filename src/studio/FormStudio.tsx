@@ -335,13 +335,33 @@ const [inspectorSection, setInspectorSection] = useState<InspectorSection>('desi
     [selected, availableTemplates],
   );
 
+  /*
+   * WHETHER THE PERSON IS STARTING A NEW FORM.
+   *
+   * The studio opens on the first form in the registry, which is right
+   * for arriving at the studio - but it made the editor's EMPTY state
+   * unreachable, and the empty state is the one the paste path creates
+   * a form from. So "no form selected" had two meanings - "the studio
+   * has not loaded yet" and "the person asked for a new form" - and
+   * only the first was reachable.
+   *
+   * This flag separates them. The auto-select below runs until the
+   * person asks for a new form; after that, the empty state stays
+   * empty until they pick a form from the list.
+   */
+  const [startingNew, setStartingNew] = useState(false);
+
   // Select the first form when the registry loads, so the studio never
   // opens on an empty pane with a populated list beside it.
+  //
+  // The `startingNew` guard is what keeps the NEW-FORM state stable:
+  // without it, the effect would immediately select the first form
+  // again and the person could never reach the empty editor.
   useEffect(() => {
-    if (!selectedId && registry.forms.length > 0) {
+    if (!selectedId && !startingNew && registry.forms.length > 0) {
       setSelectedId(registry.forms[0]!.id);
     }
-  }, [registry.forms, selectedId]);
+  }, [registry.forms, selectedId, startingNew]);
 
   /*
    * The save.
@@ -421,6 +441,10 @@ const [inspectorSection, setInspectorSection] = useState<InspectorSection>('desi
     async (id: string) => {
       await registry.remove(id);
       if (selectedId === id) setSelectedId(undefined);
+      // Deleting the form that was open leaves the studio with
+      // nothing selected - which is the NEW-FORM state, not a blank
+      // pane, so the flag goes with it.
+      if (selectedId === id) setStartingNew(false);
     },
     [registry, selectedId],
   );
@@ -466,13 +490,17 @@ const [inspectorSection, setInspectorSection] = useState<InspectorSection>('desi
           the app's name becomes the subtitle. The document outline
           then starts with the thing the document is about.
         */}
-        <h1 className="fx-studio__title">{selected ? selected.name : 'Form studio'}</h1>
+        <h1 className="fx-studio__title">
+          {startingNew ? 'New form' : selected ? selected.name : 'Form studio'}
+        </h1>
         <p className="fx-studio__subtitle">
-          {registry.forms.length === 0
-            ? 'No forms yet. Author one with the panel on the right.'
-            : selected
-              ? `Form studio \u00b7 ${registry.forms.length} form${registry.forms.length === 1 ? '' : 's'} in ${registry.registry.name}.`
-              : `${registry.forms.length} form${registry.forms.length === 1 ? '' : 's'} in ${registry.registry.name}.`}
+          {startingNew
+            ? `New form \u00b7 paste a Form.io schema and save it.`
+            : registry.forms.length === 0
+              ? 'No forms yet. Author one with the panel on the right.'
+              : selected
+                ? `Form studio \u00b7 ${registry.forms.length} form${registry.forms.length === 1 ? '' : 's'} in ${registry.registry.name}.`
+                : `${registry.forms.length} form${registry.forms.length === 1 ? '' : 's'} in ${registry.registry.name}.`}
         </p>
         {registry.error ? (
           <p className="fx-studio__error" role="alert">
@@ -500,9 +528,30 @@ const [inspectorSection, setInspectorSection] = useState<InspectorSection>('desi
               confirmDiscard(() => {
                 setSelectedId(id);
                 setDirty(false);
+                // Picking a form ends the "starting a new form" state.
+                setStartingNew(false);
               });
             }}
             onDelete={handleDelete}
+            onCreate={() => {
+              /*
+               * STARTING A NEW FORM.
+               *
+               * This unmounts the editor, so the guard asks first when
+               * there is unsaved work - the same rule as selecting a
+               * different form, because it is the same consequence.
+               *
+               * The editor's empty state is where the new form is
+               * actually authored: the paste path validates the
+               * schema and saves it as a NEW form, because there is
+               * no selected form to update.
+               */
+              confirmDiscard(() => {
+                setSelectedId(undefined);
+                setDirty(false);
+                setStartingNew(true);
+              });
+            }}
           />
         </nav>
 

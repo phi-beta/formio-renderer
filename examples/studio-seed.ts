@@ -45,6 +45,7 @@ import raceRegistration from './race-registration.form.json';
 import conditionalSurvey from './conditional-survey.form.json';
 import wizardRegistration from './wizard-registration.form.json';
 import nestedContact from './nested-contact.form.json';
+import citizenOneWizard from './citizenone-onboarding-wizard.form.json';
 
 /**
  * One sample form.
@@ -92,6 +93,12 @@ export const SAMPLE_FORMS: readonly SampleForm[] = [
     description: 'A nested data component - a sub-form inside the form.',
     tags: ['sample', 'nested'],
     schema: nestedContact,
+  },
+  {
+    name: 'CitizenOne Onboarding Wizard',
+    description: 'A seven-page identity onboarding wizard with conditional questions.',
+    tags: ['sample', 'wizard', 'onboarding'],
+    schema: citizenOneWizard,
   },
 ];
 
