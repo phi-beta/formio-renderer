@@ -93,7 +93,7 @@ def main() -> int:
         browser = pw.chromium.launch(executable_path=args.chromium)
         ctx = browser.new_context(viewport={"width": 1600, "height": 1000})
         page = ctx.new_page()
-        page.goto(args.url, wait_until="networkidle")
+        page.goto(args.url, wait_until="domcontentloaded")
         page.wait_for_timeout(600)
 
         print()

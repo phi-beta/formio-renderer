@@ -19,12 +19,27 @@ async () => {
   const re = /<h1[^>]*>([^<]*)<\/h1>/g;
   let m;
   while ((m = re.exec(doc)) !== null) h1.push(m[1]);
+  // The number of choice groups the SCHEMA declares. The published
+  // document must give every one of them a legend - including the ones
+  // that are conditional, which the document publishes rather than
+  // hides. A frozen count would only re-state whatever the renderer
+  // happened to do; the schema is the authority.
+  let choiceGroups = 0;
+  const walk = (nodes) => {
+    for (const n of nodes || []) {
+      const t = String(n.type || '');
+      if (t === 'radio' || t === 'selectboxes') choiceGroups += 1;
+      if (Array.isArray(n.components)) walk(n.components);
+    }
+  };
+  walk(schema.components);
   return {
     sections: (doc.match(/class="fx-page__section"/g) || []).length,
     slots: (doc.match(/class="fx-page__slot"/g) || []).length,
     h1: h1,
     h2: (doc.match(/<h2/g) || []).length,
     legends: (doc.match(/<legend/g) || []).length,
+    choiceGroups: choiceGroups,
   };
 }
 """
@@ -41,7 +56,7 @@ with sync_playwright() as pw:
     errs = []
     pg.on("console", lambda m: errs.append(f"{m.type}: {m.text}") if m.type == "error" else None)
     pg.on("pageerror", lambda e: errs.append("pageerror: %s" % e))
-    pg.goto(URL, wait_until="networkidle")
+    pg.goto(URL, wait_until="domcontentloaded")
     pg.wait_for_timeout(2000)
 
     list_ = pg.locator("nav[aria-label='Forms']")
@@ -135,7 +150,7 @@ with sync_playwright() as pw:
             'formio-renderer.forms.localStorage.seeded.sample-citizenone-onboarding-wizard');
         }"""
     )
-    pg.reload(wait_until="networkidle")
+    pg.reload(wait_until="domcontentloaded")
     pg.wait_for_timeout(2000)
     arrived = pg.locator("button.fx-form-list__button", has_text="CitizenOne").count()
     check(arrived > 0, "a sample that shipped later reaches an existing browser",
@@ -152,8 +167,8 @@ with sync_playwright() as pw:
           "h1=%r" % published["h1"][:2])
     check(published["h2"] == 0, "no duplicate subtitle above each page title",
           "h2=%d" % published["h2"])
-    check(published["legends"] == 17, "each choice group carries a legend",
-          "legends=%d" % published["legends"])
+    check(published["legends"] == published["choiceGroups"], "each choice group carries a legend",
+          "legends=%d schema groups=%d" % (published["legends"], published["choiceGroups"]))
     check(len(set(published["h1"])) == 7, "the page titles are distinct",
           "h1=%r" % published["h1"][:2])
 

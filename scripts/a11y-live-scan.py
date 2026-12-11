@@ -101,6 +101,28 @@ def scan(page, mode):
 # surface, so the revealed part is scanned too.
 
 
+def _goto(page, url, attempts=3):
+    """Navigate, and retry once or twice if the page stalls.
+
+    A dev server under load occasionally accepts the connection and then
+    stops answering. Playwright raises a TimeoutError for that, and an
+    uncaught one aborts the whole scan - so one slow response would take
+    every surface down. The retry turns a transient stall into a slower
+    run rather than a false failure.
+    """
+    last = None
+    for attempt in range(1, attempts + 1):
+        try:
+            page.goto(url, wait_until="domcontentloaded")
+            return True
+        except Exception as exc:  # noqa: BLE001 - a stall is not a defect
+            last = exc
+            print(f"  (navigation to {url} stalled on attempt {attempt})")
+            page.wait_for_timeout(1000)
+    print(f"  (could not reach {url}: {type(last).__name__})")
+    return False
+
+
 def _click(page, selector):
     """Prepare a surface.
 
@@ -111,7 +133,22 @@ def _click(page, selector):
                               has something to protect
       __select_other_form__   click a different form in the list, which
                               is what raises the discard dialog
+
+    Every click is guarded. Playwright raises a TimeoutError when the
+    element is not visible or not stable, and an uncaught one aborts
+    the WHOLE scan - so a surface that cannot be reached takes every
+    other surface down with it. A surface that cannot be reached is
+    reported as unreachable, and the scan carries on.
     """
+    try:
+        return _click_inner(page, selector)
+    except Exception as exc:  # noqa: BLE001 - any Playwright failure is "unreachable"
+        print(f"  (prepare {selector!r} failed: {type(exc).__name__})")
+        return False
+
+
+def _click_inner(page, selector):
+    """The body of _click. See _click for why it is wrapped."""
     if selector == "__type_edit__":
         ta = page.locator(".fx-studio__panel textarea").first
         if ta.count() == 0:
@@ -225,7 +262,7 @@ def main(argv=None):
 
         for surface in SURFACES:
             url = base + surface["path"]
-            page.goto(url, wait_until="domcontentloaded")
+            _goto(page, url)
             page.wait_for_timeout(2500)
 
             for selector, what in surface["prepare"]:

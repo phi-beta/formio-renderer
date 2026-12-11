@@ -46,6 +46,23 @@ export interface FormioEvaluators {
     form: unknown,
     onError: boolean,
   ) => boolean;
+  /**
+   * form.io's own `customConditional` evaluator.
+   *
+   * Form.io wraps the expression as `var show = true; <expr>; return
+   * show;` and evaluates it, so this is the exact mechanism a form
+   * author relies on. It is the oracle for the translation work.
+   */
+  checkCustomConditional: (
+    component: unknown,
+    custom: unknown,
+    row: unknown,
+    data: unknown,
+    form: unknown,
+    variable: unknown,
+    onError: boolean,
+    instance: unknown,
+  ) => unknown;
 }
 
 let installed = false;
@@ -91,6 +108,7 @@ export async function evaluators(): Promise<FormioEvaluators> {
   cached = {
     checkSimpleConditional: module.Utils['checkSimpleConditional'] as never,
     checkJsonConditional: module.Utils['checkJsonConditional'] as never,
+    checkCustomConditional: module.Utils['checkCustomConditional'] as never,
   };
   return cached;
 }

@@ -43,6 +43,14 @@ export interface RenderFormOptions {
    * that is not a wizard has one page, so this is safe to pass always.
    */
   page?: number | undefined;
+  /**
+   * Whether a field whose condition is unmet is omitted or rendered.
+   *
+   * Defaults to `'omit'`, which is the runtime's behaviour. The
+   * published document passes `'render'` - see
+   * `src/core/publish/publish.ts`.
+   */
+  conditionalFields?: 'omit' | 'render' | undefined;
 }
 
 /** The result of rendering a form through a template. */
@@ -163,6 +171,7 @@ export function renderForm(options: RenderFormOptions): RenderFormResult {
     errors,
     idPrefix,
     ...(pageKeys ? { pageKeys } : {}),
+    ...(options.conditionalFields ? { conditionalFields: options.conditionalFields } : {}),
   });
 
   const rendered = renderTemplate(template, {

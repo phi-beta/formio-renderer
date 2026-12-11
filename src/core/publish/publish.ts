@@ -149,6 +149,7 @@ export function publishDocument(options: PublishOptions): PublishResult {
           idPrefix: options.idPrefix ?? 'fx',
           globals: options.globals ?? {},
           page: index,
+          conditionalFields: 'render',
         })
       : renderForm({
           schema,
@@ -157,6 +158,7 @@ export function publishDocument(options: PublishOptions): PublishResult {
           idPrefix: options.idPrefix ?? 'fx',
           globals: options.globals ?? {},
           page: index,
+          conditionalFields: 'render',
         });
     // A document with no submission has nothing to be invalid about.
     // A document with a submission is valid only if that submission

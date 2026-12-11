@@ -38,6 +38,7 @@ import {
   isSupportedType,
   type SupportedComponentType,
 } from './component-types.js';
+import { readCustomConditional } from '../conditional/translate.js';
 import { collectInputs, collectNodes, type ColumnNode, type FormIR, type FormNode, type ParseIssue, type ParseResult, type TabNode, type TableRowNode } from './ir.js';
 
 /** The context threaded through a parse walk. */
@@ -89,6 +90,26 @@ function parseNode(
   const validation = readValidation(raw);
   const conditional = readConditional(raw);
 
+  // Form.io also allows a `customConditional`: a JavaScript expression
+  // that decides the field's visibility. We do NOT evaluate it - a form
+  // author is not necessarily trusted, and an expression evaluated on a
+  // server would be arbitrary code execution. Instead it is translated
+  // into the simple conditional form the engine already understands, so
+  // every path honours it identically.
+  //
+  // An expression we cannot translate is REPORTED rather than ignored.
+  // Ignoring it would leave the field always visible, which is the bug
+  // this replaces.
+  const custom = readCustomConditional(raw);
+  if (custom.error !== undefined) {
+    ctx.issues.push({
+      path,
+      code: 'untranslated-custom-conditional',
+      message: `The customConditional on this field could not be read, so it will always be shown. ${custom.error}`,
+      severity: 'warning',
+    });
+  }
+
   const node: FormNode = {
     path,
     type,
@@ -126,8 +147,11 @@ function parseNode(
   if (label !== undefined) {
     node.label = label;
   }
-  if (conditional !== undefined) {
-    node.conditional = conditional;
+  // Form.io gives the simple form precedence when a component carries
+  // both, so we do too.
+  const effectiveConditional = conditional ?? custom.conditional;
+  if (effectiveConditional !== undefined) {
+    node.conditional = effectiveConditional;
   }
 
   const placeholder = readString(raw, 'placeholder');

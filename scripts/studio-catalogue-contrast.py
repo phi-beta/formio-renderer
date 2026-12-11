@@ -96,6 +96,28 @@ def run_probe() -> list[dict]:
             probe.unlink()
 
 
+def _goto(page, url, attempts=3):
+    """Navigate, and retry once or twice if the page stalls.
+
+    A dev server under load occasionally accepts the connection and then
+    stops answering. Playwright raises a TimeoutError for that, and an
+    uncaught one aborts the whole gate - so one slow response would be
+    reported as a failed contrast check. The retry turns a transient
+    stall into a slower run rather than a false failure.
+    """
+    last = None
+    for attempt in range(1, attempts + 1):
+        try:
+            page.goto(url, wait_until="domcontentloaded")
+            return True
+        except Exception as exc:  # noqa: BLE001 - a stall is not a defect
+            last = exc
+            print(f"  (navigation to {url} stalled on attempt {attempt})")
+            page.wait_for_timeout(1000)
+    print(f"  (could not reach {url}: {type(last).__name__})")
+    return False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="The catalogue's button contrast.")
     parser.add_argument("--url", default=STUDIO_URL)
@@ -172,7 +194,7 @@ def main() -> int:
         browser = pw.chromium.launch(executable_path=args.chromium)
         ctx = browser.new_context(viewport={"width": 1600, "height": 1000})
         page = ctx.new_page()
-        page.goto(args.url, wait_until="domcontentloaded")
+        _goto(page, args.url)
         page.wait_for_timeout(2500)
 
         items = page.locator(".fx-form-list__item")

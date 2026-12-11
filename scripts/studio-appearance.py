@@ -133,10 +133,28 @@ def pick_radio(pg, selector, prefix):
             return label
     return None
 
+def _goto(page, url, attempts=3):
+    """Navigate, and retry once or twice if the page stalls.
+
+    A dev server under load occasionally accepts the connection and then
+    stops answering. Playwright's 30s timeout then fails the whole gate,
+    even though the page is fine. Retry rather than report a defect that
+    is not there.
+    """
+    last = None
+    for attempt in range(attempts):
+        try:
+            page.goto(url, wait_until="domcontentloaded")
+            return
+        except Exception as exc:
+            last = exc
+            print("goto attempt %d failed (%s)" % (attempt + 1, exc.__class__.__name__))
+    raise last
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=CHROMIUM)
     page = browser.new_page(viewport={"width": 1600, "height": 1000})
-    page.goto(BASE + "/studio.html", wait_until="networkidle")
+    _goto(page, BASE + "/studio.html")
     page.wait_for_timeout(900)
 
     first = page.locator(".fx-form-list__item").first

@@ -67,7 +67,7 @@ with sync_playwright() as pw:
     errors = []
     page.on("console", lambda m: errors.append(f"{m.type}: {m.text}") if m.type == "error" else None)
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
-    page.goto(URL, wait_until="networkidle")
+    page.goto(URL, wait_until="domcontentloaded")
     page.wait_for_timeout(2000)
 
     forms = page.locator("nav[aria-label='Forms']")

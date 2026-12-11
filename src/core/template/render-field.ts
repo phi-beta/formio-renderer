@@ -47,6 +47,21 @@ export interface FieldRendererOptions {
    * When it is unset, every field renders - the single-page behaviour.
    */
   pageKeys?: readonly string[] | undefined;
+  /**
+   * Whether a field whose condition is unmet is omitted or rendered.
+   *
+   * `'omit'` (the default) is the RUNTIME's behaviour: a field the
+   * person has not qualified for does not appear. The stand-alone
+   * runtime re-renders the form as the answers change, so omission is
+   * correct there.
+   *
+   * `'render'` is the PUBLISHED document's behaviour: every field is
+   * published, and the field that does not apply is marked so the
+   * service can remove its answer on submit. A published document has
+   * to stay a static, script-free artefact, so it cannot reveal a
+   * field by running code.
+   */
+  conditionalFields?: 'omit' | 'render' | undefined;
 }
 
 /** Escapes a value for use in an HTML attribute or text node. */
@@ -90,7 +105,7 @@ function htmlInputType(node: FormNode): string {
  * decide WHERE the field goes, not how it is marked up.
  */
 export function createFieldRenderer(options: FieldRendererOptions): FieldRenderer {
-  const { ir, data = {}, errors = {}, idPrefix = 'fx', pageKeys } = options;
+  const { ir, data = {}, errors = {}, idPrefix = 'fx', pageKeys, conditionalFields = 'omit' } = options;
   const byKey = new Map<string, FormNode>();
   for (const node of ir.inputs) {
     if (node.key) byKey.set(node.key, node);
@@ -111,11 +126,43 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
     // is what turns a flat field list into a multi-page form.
     if (onPage && !onPage.has(key)) return '';
 
-    if (!evaluateVisibility(node, data).visible) return '';
+    // A field whose condition is unmet either disappears (the runtime) or
+    // is published with a marker (the published document). The marker
+    // carries the RULE, so the service can evaluate it against the
+    // submitted data without needing the schema's other fields.
+    const conditional = node.conditional;
+    let conditionalMarker = '';
+    if (conditional !== undefined) {
+      if (conditionalFields === 'omit') {
+        if (!evaluateVisibility(node, data).visible) return '';
+      } else {
+        conditionalMarker = ` data-fx-conditional="${escape(JSON.stringify(conditional))}"`;
+      }
+    }
 
     const fieldErrors = errors[key] ?? [];
     const a11y = fieldA11y(node, { idPrefix, errors: fieldErrors });
+    // Whether the control carries the BROWSER's `required` attribute.
+    //
+    // In the runtime, a conditional field that is currently visible is
+    // required like any other, and the browser enforcing it is right.
+    //
+    // In the published document it is different: the document publishes
+    // EVERY field, including the ones whose condition is unmet, and the
+    // browser has no way to know which those are. So the browser must
+    // not enforce `required` on a conditional field - the service does
+    // that, per submission, against the answers. Leaving it on would
+    // make a legitimate submission impossible: the person would be
+    // blocked by a field the form's own logic says does not apply.
+    //
+    // The ACCESSIBILITY announcement is a different matter. The field is
+    // still required for the people who qualify for it, so it keeps its
+    // `aria-required` and its visible marker in both paths.
+    const browserEnforcesRequired = conditional === undefined || conditionalFields === 'omit';
     const required = a11y.required;
+    // The `required` ATTRIBUTE - the browser's own enforcement - is
+    // separate from the announcement below.
+    const requiredAttribute = browserEnforcesRequired && required ? ' required' : '';
     const describedBy = a11y.describedBy;
 
     // The current value of the field, read through its SUBMISSION
@@ -127,7 +174,7 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
       current === undefined || current === null ? '' : String(current);
 
     const parts: string[] = [];
-    parts.push(`<div class="fx-field${a11y.invalid ? ' fx-field--invalid' : ''}" data-fx-type="${escape(node.type)}" data-fx-key="${escape(key)}">`);
+    parts.push(`<div class="fx-field${a11y.invalid ? ' fx-field--invalid' : ''}" data-fx-type="${escape(node.type)}" data-fx-key="${escape(key)}"${conditionalMarker}>`);
 
     // A group of choices carries its label on the fieldset's LEGEND,
     // not on a label bound to an input - there is no single input for
@@ -226,7 +273,7 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
               `<div class="fx-choice">` +
               `<input type="${node.type === 'radio' ? 'radio' : 'checkbox'}" id="${escape(optionId)}" name="${escape(node.dataPath ?? key)}" value="${escape(optionValue)}"` +
               `${checked ? ' checked' : ''}` +
-              `${required ? ' required' : ''}` +
+              `${requiredAttribute}` +
               `${a11y.invalid ? ' aria-invalid="true"' : ''}` +
               `>` +
               `<label class="fx-choice-label" for="${escape(optionId)}">${escape(String(option.label))}</label>` +
@@ -265,7 +312,7 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
         // file input would be.
         const multiple = node.raw['multiple'] === true;
         parts.push(
-          `<input class="fx-input fx-file" type="file" ${common.join(' ')}${multiple ? ' multiple' : ''}${required ? ' required' : ''}>`,
+          `<input class="fx-input fx-file" type="file" ${common.join(' ')}${multiple ? ' multiple' : ''}${requiredAttribute}>`,
         );
         break;
       }
@@ -275,7 +322,7 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
         // person's typed name as the signature - the same value, in
         // the same field, without the drawing.
         parts.push(
-          `<input class="fx-input fx-signature-input" type="text" ${common.join(' ')} value="${escape(currentText)}"${required ? ' required' : ''}>`,
+          `<input class="fx-input fx-signature-input" type="text" ${common.join(' ')} value="${escape(currentText)}"${requiredAttribute}>`,
         );
         break;
       }
@@ -320,7 +367,7 @@ export function createFieldRenderer(options: FieldRendererOptions): FieldRendere
         const placeholder = node.placeholder
           ? ` placeholder="${escape(node.placeholder)}"`
           : '';
-        const requiredAttr = required ? ' required' : '';
+        const requiredAttr = requiredAttribute;
         // The current value, so a round trip shows what was typed.
         const valueAttr = currentText ? ` value="${escape(currentText)}"` : '';
         parts.push(
