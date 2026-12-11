@@ -52,7 +52,7 @@ else is about hierarchy, feedback, and one missing guard.
 | 10 | New forms, and a wizard that renders | **done** | see the commit |
 | 11 | The new form reaches every browser, and it can be taken away | **done** | see the commit |
 | 12a | The prototype-pollution hole in the hosted path | **done** | `d156c4c` |
-| 12g | `customConditional` is translated, not evaluated | **in progress** | — |
+| 12g | `customConditional` is translated, not evaluated | **done** | `27d48f9` |
 
 > **Phase 12** is the hosted-submission programme. Its plan is
 > `.hermes/plans/HOSTED-SUBMISSION-PLAN.md`; the phases are 12a-12f plus

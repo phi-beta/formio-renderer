@@ -161,10 +161,10 @@ gets a **browser gate** wired into the aggregate.
 | Phase | What | State |
 |---|---|---|
 | 12a | The prototype-pollution hole (D4) | **shipped** |
-| 12g | `customConditional` is translated, not evaluated | **in progress** |
+| 12g | `customConditional` is translated, not evaluated | **shipped** |
 | 12b | The service learns the schema (the registry) | pending |
 | 12c | Multi-value and boolean fields survive (D1, D2) | pending |
-| 12d | Conditional fields are collected and filtered (D3) | pending |
+| 12d | Conditional fields are collected and filtered (D3) | **document half shipped**; the service half is pending |
 | 12e | The hosted path can download its JSON (the destination chooser) | pending |
 | 12f | The two paths agree — the parity proof | pending |
 
@@ -218,6 +218,11 @@ service's submission endpoint at all.
 ---
 
 ### 12g — `customConditional` is translated, not evaluated
+
+> **Shipped** — work commit `27d48f9`, docs commit `ac90f2a`, CI
+> `48875335285` (green). 819 tests pass, typecheck clean, the aggregate
+> gate is 17/17, the accessibility gate 10/10. Five mutations each
+> turn the suite red with the failing files named.
 
 **The defect.** Form.io's `customConditional` is a JavaScript-expression
 string that decides a field's visibility. Form.io compiles it with
@@ -782,10 +787,10 @@ empty before the commit.
 |---|---|---|---|
 | 12 | The hosted path, part 2 — the data survives the trip | **planned** | — |
 | 12a | The prototype-pollution hole (D4) | **shipped** | `d156c4c` |
-| 12g | `customConditional` is translated, not evaluated | **in progress** | — |
+| 12g | `customConditional` is translated, not evaluated | **shipped** | `27d48f9` |
 | 12b | The service learns the schema | pending | — |
 | 12c | Multi-value and boolean fields survive (D1, D2) | pending | — |
-| 12d | Conditional fields are collected and filtered (D3) | pending | — |
+| 12d | Conditional fields are collected and filtered (D3) | **document half shipped** (`27d48f9`); the service half is pending | — |
 | 12e | The hosted path can download its JSON | pending | — |
 | 12f | The two paths agree — the parity proof | pending | — |
 
