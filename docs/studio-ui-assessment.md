@@ -1250,3 +1250,188 @@ the flat-field-list bug was invisible in all of them - the two lists are
 identical for a single page. The wizard found it, because a wizard is
 the first sample where they differ. **A corpus needs a member that
 stresses the dimension, or the checks that guard it are untested.**
+
+---
+
+## Phase 12g: `customConditional` was being dropped on the floor
+
+### Finding 40 - A conditional rule written as an expression never reached the form
+
+form.io lets a component carry a `customConditional` - a JavaScript
+**expression string** - as its visibility rule. The alternative is the
+keyed form, `conditional: { show, when, eq }`.
+
+This codebase read only the keyed form. `customConditional` appeared
+**nowhere in `src/`**. The rule was not mis-evaluated; it was never
+read, so it was dropped at parse time and the field was **always
+visible, in every path**.
+
+The CitizenOne wizard uses it eight times. Three of those fields are
+**required** (`internetAccess`, `adapterManagement`,
+`adapterConnectivity`).
+
+The impact is a form that cannot be completed. A person who does not
+qualify for a required conditional field is still blocked by the
+browser, because the field is on the page and marked required. The
+rule that would have hidden it was never applied.
+
+The dependency chain made it worse. `integrationApproach` decides
+whether `adapterManagement` and `adapterConnectivity` appear;
+`internetAccess` decides whether `networkConstraints` appears. The
+first step of each chain was decided by an expression.
+
+*Fixed*: the expression is **translated**, not evaluated.
+
+### The translator, and why it is not an evaluator
+
+form.io compiles a custom conditional with `new Function(params,
+func)`. It evaluates arbitrary code, by design, because the expression
+may legitimately be arbitrary.
+
+This change does not. `src/core/conditional/translate.ts` **parses**
+the expression string into the keyed `{ show, when, eq }` shape the
+project already has, and the existing shared safe evaluator does the
+rest. There is no `new Function`, no `eval`, and no code path that
+executes an author's string.
+
+It recognises a subset:
+
+| Expression | Translated to |
+|---|---|
+| `show = a == 'x'` | `{ show: true, when: 'a', eq: 'x' }` |
+| `show = a != 'x'` | `{ show: true, when: 'a', eq: [other values] }` |
+| `show = a && b` | `{ and: [...] }` |
+| `show = a \|\| b` | `{ or: [...] }` |
+| `show = false` | `{ show: false }` |
+| `show = a` | `{ show: true, when: 'a', eq: true }` |
+
+All eight CitizenOne expressions fall inside that subset - **48 answer
+combinations checked, no mismatches**.
+
+An expression **outside** the subset is a **loud parse issue**, not a
+silent drop: the field stays visible and the author is told. That is
+the opposite of the defect.
+
+The oracle is **form.io's own** `checkCustomConditional`, loaded from
+`node_modules/formiojs`. The suite asserts that the translator agrees
+with form.io on every answer combination, for every real expression.
+
+### Finding 41 - The translator alone made the published document omit eight fields
+
+The keyed form has the same defect one layer down. `render-field.ts`
+returned an empty string for a field whose condition was unmet, so the
+**published document omitted seventeen of the CitizenOne wizard's
+forty-two input fields**.
+
+This is not a second bug; it is the same bug in a different place, and
+it is why the two halves ship **together**. The published document
+cannot simply hide a field: it is a static file, and the browser
+cannot know which conditions are unmet.
+
+The seam:
+
+```ts
+conditionalFields: 'omit' | 'render'   // default 'omit'
+```
+
+`publishDocument` passes `'render'`. `previewDocument` deliberately
+stays `'omit'` - it is the single-page layout preview of the live form.
+The runtime is unchanged.
+
+In the published document every field is published and always visible,
+and a conditional field carries `data-fx-conditional="<the rule>"` -
+**the rule, not a flag** - so the service can evaluate it on submit
+without the document running any script.
+
+### Finding 42 - A published conditional field asked the browser to enforce `required`
+
+Publishing every field means the browser sees required fields whose
+conditions are unmet. The browser has no way to know, so it blocked
+legitimate submissions.
+
+But *not asking the browser to enforce* `required` is **not** the same
+as saying the field is optional. The field is still required for the
+people who qualify for it, so the **announcement** stays in both
+paths:
+
+| | the browser's `required` attribute | `aria-required` | the visible `*` |
+|---|---|---|---|
+| the runtime, condition met | yes | yes | yes |
+| the runtime, condition unmet | field is not rendered | - | - |
+| the **published document** | **no** | **yes** | **yes** |
+
+A group of choices announces requiredness through the marker on its
+**legend**, because a `fieldset` has the implicit role `group` and
+`aria-required` is not an attribute a group may carry - putting it
+there is a critical axe-core violation.
+
+### Finding 43 - A frozen count in a gate was encoding the defect
+
+`scripts/studio-new-form.py` asserted `legends == 17`. Seventeen was
+the artefact of seventeen **omitted** conditional fields. The real
+count is 24 - and 24 is exactly the number of choice groups in the
+schema.
+
+The gate now asserts the **invariant**: the number of legends equals
+the number of choice groups. It cannot go stale when a form changes.
+
+### Finding 44 - Three gates had never been run against a loaded dev server
+
+The two aggregate failures in this phase were **not** caused by the
+change - the a11y gate passed 10/10 and the contrast gate 8/8 on the
+same tree. They were Playwright timeouts under load. But the failures
+exposed three real gaps in the harness:
+
+| Gap | Fix |
+|---|---|
+| four scripts waited for `networkidle` | `networkidle` **never fires** against the vite dev server - its HMR websocket keeps the connection open. Use `domcontentloaded` + an explicit settle wait, the pattern the ten working scripts already used. |
+| two scripts had no retry on a stalled navigation | a shared `_goto(page, url, attempts=3)` helper |
+| one script had no guard around a click that could time out | `_click` catches the Playwright `TimeoutError` and reports `surface-unreachable` instead of killing the whole scan |
+
+**The lesson.** *A gate that fails for the wrong reason teaches the
+reader to ignore gates.* The fix is not to retry until it passes - it is
+to find out **why** it failed, and to close the gap that let a
+transient stall abort a whole gate.
+
+### Where it ended up (Phase 12g)
+
+| | |
+|---|---|
+| Translator | `src/core/conditional/translate.ts` - a parser over a recognised subset |
+| Expressions translated | **8 of 8** in the CitizenOne wizard, **48/48** answer combinations |
+| Agreement with form.io | **19/19** |
+| Loud failure | **6/6** tests - an unrecognised expression is a parse issue |
+| Published document | every field published; **25** carry `data-fx-conditional` |
+| Browser `required` | **not** on a published conditional field |
+| Accessibility | `aria-required` and the marker **kept** in both paths |
+| Suite | **819 pass / 1 skipped** (was 818) |
+| Aggregate gate | **17/17** |
+| Accessibility gate | **10/10** |
+
+**Five mutations**, each of which turns the suite red, with the failing
+files named:
+
+| Mutation | Result |
+|---|---|
+| M1 - the translator is not called at parse time | **RED** - the translator suite, the wizard suite, the a11y suite |
+| M2 - the published document omits conditional fields again | **RED** - the published-conditional suite |
+| M3 - a published conditional field carries the browser's `required` | **RED** - the published-conditional suite |
+| M4 - the published document does not ask for `render` | **RED** - the published-conditional suite |
+| M5 - a published conditional field no longer announces requiredness | **RED** - the published-conditional suite, the template suite |
+
+**Two lessons from the harness itself.** *A proof that cannot tell
+green from red proves nothing.* The first version of the mutation
+runner invoked `vitest.cmd` through `subprocess` without a shell and
+with a forward-slash path; on Windows that fails for **every** run,
+so the restore check that was supposed to prove the harness could
+distinguish green from red was itself always false - and the five
+"RED" results might have been the harness failing rather than the
+tests failing. The runner now goes through `cmd.exe` with backslash
+paths, and the restore check is what makes the other four meaningful.
+
+And *a mutation must reproduce the defect's mechanism.* M4 removed
+only the **first** of the two `conditionalFields: 'render'` calls in
+`publishDocument` - the with-validation path - while the published
+document with no submission uses the second. The mutation was
+incomplete, not the code untested. The runner now asserts the anchor
+occurs exactly as many times as the mutation intends to replace.

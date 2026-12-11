@@ -124,13 +124,30 @@ survives a closed tab.
 records are wrong in three ways, not one, so there is nothing meaningful to
 migrate. New submissions are correct; old ones stay as they were.
 
-**Decision F — `customConditional` is out of scope, and that is stated.**
+**Decision F — `customConditional` is translated, not evaluated.**
 The CitizenOne schema uses `customConditional` (a JavaScript-expression
-string) on **8** fields. The parser does not support it — so those fields
-are always visible, in **both** paths. The stand-alone runtime does not
-evaluate them either. This plan does not add a JavaScript evaluator to a
-server (that would be remote code execution). The limitation is recorded
-in the docs, and the schema counts it.
+string) on **8** fields. The parser does not evaluate it — so those fields
+are always visible, in **both** paths, and **3** of them are `required`,
+which makes the form un-completable.
+
+This plan does not add a JavaScript evaluator to a server (that would be
+remote code execution). Instead, **Phase 12g** adds a *translator*: it
+parses the expression and rewrites it into the simple conditional form the
+renderer already understands, which the shared evaluator
+(`src/core/conditional/evaluate.ts`) then evaluates. No `new Function`, no
+RCE, and the published document, the stand-alone runtime and the server
+all agree.
+
+The translator covers a **recognised subset** — the comparison, `&&`/`||`
+and array-equality forms that the CitizenOne schema uses. All **8** of its
+expressions are expressible, and the translation is verified against
+form.io's own evaluator. An expression outside the recognised subset is
+**not** silently ignored: the parser reports it as a parse issue, so the
+author is told rather than left with a field that is always visible.
+
+This decision supersedes the earlier reading that `customConditional` was
+out of scope. The limitation that remains is narrower, and is recorded
+below: an unrecognised expression is reported, not honoured.
 
 ---
 
@@ -143,7 +160,8 @@ gets a **browser gate** wired into the aggregate.
 
 | Phase | What | State |
 |---|---|---|
-| 12a | The prototype-pollution hole (D4) | pending |
+| 12a | The prototype-pollution hole (D4) | **shipped** |
+| 12g | `customConditional` is translated, not evaluated | **in progress** |
 | 12b | The service learns the schema (the registry) | pending |
 | 12c | Multi-value and boolean fields survive (D1, D2) | pending |
 | 12d | Conditional fields are collected and filtered (D3) | pending |
@@ -199,6 +217,90 @@ service's submission endpoint at all.
 
 ---
 
+### 12g — `customConditional` is translated, not evaluated
+
+**The defect.** Form.io's `customConditional` is a JavaScript-expression
+string that decides a field's visibility. Form.io compiles it with
+`new Function` (`node_modules/formiojs/utils/Evaluator.js`), so honouring
+it on a server is remote code execution.
+
+The parser does not read it at all: `customConditional` appears nowhere
+in `src/`. So the rule is **dropped at parse time** and the field is
+**always visible, in every path** — the published document, the
+stand-alone runtime and the live preview alike.
+
+The CitizenOne schema uses it on **8** fields. **3** of them are
+`required` (`internetAccess`, `adapterManagement`, `adapterConnectivity`),
+so a person who does not qualify for them cannot complete the form: the
+required field is visible, unanswered, and blocking.
+
+**The measurement that changed the plan.** All **8** expressions are
+exactly expressible in the simple conditional form the renderer already
+understands — **48 cases checked, 0 mismatches**. The simple form
+already supports array equality (`eq: ['a', 'b']`), `and`/`or` clauses
+and `show: false`. So the fix is a **translator**, not an evaluator.
+
+**The change.** A new module, `src/core/conditional/translate.ts`:
+
+1. It **parses** the expression into the simple conditional shape.
+2. `src/core/schema/parse.ts` reads it beside the existing
+   `readConditional` and assigns it to the IR node.
+3. The **simple `conditional` wins** when a component carries both —
+   which is Form.io's own precedence.
+4. The translated rule is evaluated by the **shared**
+   `src/core/conditional/evaluate.ts`, so the published document, the
+   stand-alone runtime and the server all agree — with **no `new
+   Function`** and no RCE.
+
+**The recognised subset, and what happens outside it.** The translator
+covers the comparison, `&&`/`||` and array-equality forms. An expression
+outside that subset is **not silently ignored**: the parser pushes a
+`ParseIssue`, so the author is told rather than left with a field that
+is always visible. The end state is *"translate what we recognise, and
+say loudly when we do not"*.
+
+**12g also delivers 12d's document half — it had to.** Translating the
+custom conditionals made the published document **omit** the 8 fields it
+had previously shown (they are now conditional, and the published
+document publishes with `data: {}`). Three of them are required, so that
+is an un-answerable hosted form — a worse defect than the one 12g fixes.
+
+So 12g lands the document half of 12d with it:
+
+1. `src/core/template/render-field.ts` gains
+   `conditionalFields?: 'omit' | 'render'`, defaulting to `'omit'` — the
+   runtime's behaviour, unchanged.
+2. The **published document** (`src/core/publish/publish.ts`) passes
+   `'render'`, so every field is published and carries
+   `data-fx-conditional="<the rule>"` on its wrapper.
+3. **A published conditional field does not carry the browser's
+   `required` attribute.** With the field always on the page, the
+   browser would enforce a requirement that may not apply to this
+   person — 8 required fields would block a legitimate submission. The
+   **server** enforces requiredness, correctly, per submission (12d's
+   second half). The runtime is unaffected: a visible conditional field
+   there still carries `required`.
+
+**The test.**
+
+- The translator agrees with **Form.io's own evaluator** for every
+  expression in the CitizenOne schema, over every combination of the
+  answers those expressions read (19 cases).
+- An unrecognised expression produces a **parse issue**, and the field
+  is not silently unconditional.
+- The published document carries **25** `data-fx-conditional` markers,
+  each carrying a parseable rule.
+- The published document carries **no** browser `required` on a
+  conditional field.
+- The **runtime** is unchanged: 0 markers, and an unmet conditional
+  field is still omitted.
+
+**The mutation proof.** Four mutations, each of which must go red:
+the translator is not called at parse time; the published document omits
+conditional fields again; a published conditional field carries the
+browser's `required`; the published document does not ask for `'render'`.
+
+---
 ### 12b — the service learns the schema
 
 **The defect.** The service cannot know a field's type. D1, D2 and D3
@@ -339,6 +441,16 @@ re-run: the multi-value check goes **red**.
 
 **The defect.** The published document omits every conditional field, so
 a hosted form cannot collect it (D3).
+
+> **Half one has already shipped, with 12g.** The document half — the
+> `'omit' | 'render'` option, the `data-fx-conditional` marker, and the
+> rule that a published conditional field carries no browser `required` —
+> landed in 12g, because translating the custom conditionals would
+> otherwise have made the published document drop 8 more fields (3 of
+> them required). 12d now carries **half two only**: the service
+> filters the submission on submit. The counts below are the original
+> measurements; the published document now carries **25** markers, not
+> 17, because the 8 custom conditionals are translated too.
 
 **The change — in two halves.**
 
@@ -669,7 +781,8 @@ empty before the commit.
 | Phase | What | State | Commit |
 |---|---|---|---|
 | 12 | The hosted path, part 2 — the data survives the trip | **planned** | — |
-| 12a | The prototype-pollution hole (D4) | pending | — |
+| 12a | The prototype-pollution hole (D4) | **shipped** | `d156c4c` |
+| 12g | `customConditional` is translated, not evaluated | **in progress** | — |
 | 12b | The service learns the schema | pending | — |
 | 12c | Multi-value and boolean fields survive (D1, D2) | pending | — |
 | 12d | Conditional fields are collected and filtered (D3) | pending | — |
@@ -683,10 +796,15 @@ empty before the commit.
 - **It does not add JavaScript to the published document.** The document
   stays a static, script-free, cacheable artefact. That is Decision A,
   and it is the reason the conditional handling lives on the server.
-- **It does not evaluate `customConditional`.** 8 fields of the CitizenOne
-  schema use a JavaScript-expression conditional; the parser does not
-  support it, in either path. Evaluating it on a server would be remote
-  code execution. The limitation is recorded (Decision F).
+- **It does not evaluate `customConditional` as JavaScript.** 8 fields of
+  the CitizenOne schema use a JavaScript-expression conditional. Phase 12g
+  **translates** the recognised forms into the simple conditional the
+  renderer already evaluates, so the published document, the stand-alone
+  runtime and the server all agree — with no `new Function` and no
+  remote code execution. What remains is the honest limit: an expression
+  outside the recognised subset is **reported as a parse issue**, not
+  honoured, so the author is told rather than left with a field that is
+  always visible (Decision F).
 - **It does not make the schema registry persistent.** The service's
   form tokens are in memory with no rebuild-on-restart, and the schema
   registry follows the same pattern (Decision C). A persistent registry
