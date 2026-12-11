@@ -47,6 +47,14 @@ describe('parsing a submission body', () => {
     expect(data).toEqual({ address: { city: 'Montreal' } });
   });
 
+  it('rebuilds a numeric bracket as an array, the way form.io does', () => {
+    // form.io resolves a field's key with lodash, and `_.set(data,
+    // 'items[0].name', v)` produces an ARRAY at `items`. The service has to
+    // agree with that shape, because a nested field's key is a path.
+    const data = parseSubmission('items[0].name=first', 'application/x-www-form-urlencoded');
+    expect(data).toEqual({ items: [{ name: 'first' }] });
+  });
+
   it('does not lose a field when another one nests', () => {
     const data = parseSubmission(
       'contact.email=a%40b.com&name=Philippe',

@@ -40,6 +40,7 @@ import {
   FORM_TOKEN_PARAM,
   type FormTokenRegistry,
 } from './form-tokens.js';
+import { setPath as setPathAt } from '../core/submission/path.js';
 
 /** The options a service is started with. */
 export interface ServiceOptions {
@@ -186,37 +187,15 @@ export function parseSubmission(body: string, contentType: string | undefined): 
  * `contact.email` becomes `{ contact: { email } }`, and
  * `address[city]` becomes `{ address: { city } }` - the shapes a
  * nested field produces in a submission.
+ *
+ * The work is done by the shared path writer, which also refuses the
+ * segments that would let a submission reach the prototype chain. A
+ * published form is public, so its field names are attacker-controlled:
+ * `__proto__.polluted` must not become a property of `Object.prototype`.
+ * An unsafe path is dropped rather than written.
  */
 export function setPath(target: Record<string, unknown>, path: string, value: unknown): void {
-  const segments: string[] = [];
-
-  // `address[city]` - bracket notation.
-  const bracketMatch = /^([^[\]]+)((?:\[[^[\]]*\])+)$/.exec(path);
-  if (bracketMatch) {
-    segments.push(bracketMatch[1]!);
-    for (const match of bracketMatch[2]!.matchAll(/\[([^[\]]*)\]/g)) {
-      segments.push(match[1] ?? '');
-    }
-  } else {
-    // `contact.email` - dotted notation.
-    segments.push(...path.split('.').filter((segment) => segment !== ''));
-  }
-
-  if (segments.length === 0) return;
-
-  let cursor: Record<string, unknown> = target;
-  for (const [index, segment] of segments.entries()) {
-    const isLast = index === segments.length - 1;
-    if (isLast) {
-      cursor[segment] = value;
-      return;
-    }
-    const existing = cursor[segment];
-    if (!existing || typeof existing !== 'object' || Array.isArray(existing)) {
-      cursor[segment] = {};
-    }
-    cursor = cursor[segment] as Record<string, unknown>;
-  }
+  setPathAt(target, path, value);
 }
 
 /**
